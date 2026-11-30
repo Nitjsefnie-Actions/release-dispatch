@@ -5,7 +5,6 @@ PATH holding only python3, git and a replayed `gh`.
 It models only the shapes this repository's action files use and raises AssertionError on
 anything else."""
 import json
-import os
 import re
 import shutil
 import subprocess

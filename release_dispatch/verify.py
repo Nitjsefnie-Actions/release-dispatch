@@ -6,7 +6,6 @@ GitHub evidence is a snapshot: this cannot lock the branch, the rulesets or othe
 import os
 import re
 import subprocess
-import sys
 import time
 
 from release_dispatch import ReleaseError, github, rules
