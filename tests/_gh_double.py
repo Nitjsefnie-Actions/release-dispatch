@@ -63,7 +63,8 @@ def parse(argv: List[str]) -> Call:
             raise AssertionError(f'unmodelled gh argument {word!r} in {argv}')
         else:
             endpoint = word
-    if endpoint is None or switches == {'--slurp'}:
+    # --paginate alone prints one JSON document per page, which no caller here parses.
+    if endpoint is None or switches not in (set(), {'--paginate', '--slurp'}):
         raise AssertionError(f'unmodelled gh call {argv}')
     # gh's default method: POST once a field is given, else GET.
     method = method or ('POST' if fields else 'GET')
