@@ -51,7 +51,9 @@ def test_verify_passes_each_input_through():
         'skipping pull-request-only required context: gate',
         'skipping pull-request-only required context: pr title']
     assert {call['token'] for call in outcome.gh} == {'given'}
-    refused = run_action('verify', {'version': '1.0.0'}, GITHUB, stub(reads), ROOT)
+    # Only allow-first-release differs, so a run that ignored it would pass rather than wait.
+    refused = run_action('verify', {'version': '1.0.0', 'pull-request-only': 'gate\npr title'},
+                         GITHUB, stub(reads), ROOT)
     assert refused.returncode == 1 and 'no vX.Y.Z tag exists' in refused.stderr
 
 
