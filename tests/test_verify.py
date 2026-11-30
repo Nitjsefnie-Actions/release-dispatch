@@ -1,6 +1,7 @@
 """verify's version rule, required contexts and head pinning, replayed against named answers."""
 import subprocess
 from functools import partial
+from typing import AbstractSet
 from pathlib import Path
 
 import pytest
@@ -123,7 +124,8 @@ def test_rules_other_than_required_status_checks_add_no_context():
     assert verify.required_contexts(rulesets([LISTED], detail), REPO) == {'lint'}
 
 
-def run_verify(gh, version='2.10.1', *, branch='main', pull_request_only=frozenset({'gate'}),
+def run_verify(gh, version='2.10.1', *, branch='main',
+               pull_request_only: AbstractSet[str] = frozenset({'gate'}),
                allow_first_release=False, workspace=None, clock=None):
     clock = clock or Clock()
     return verify.verify(gh, REPO, branch, version, pull_request_only=pull_request_only,
