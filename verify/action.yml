@@ -1,0 +1,36 @@
+name: release-dispatch verify
+description: Refuse a release unless the default branch's head is checked out, the version is a successor of the latest vX.Y.Z tag, and every required push check on that commit succeeded; output the verified commit.
+inputs:
+  version:
+    description: The version to release, X.Y.Z.
+    required: true
+  pull-request-only:
+    description: Newline-separated required-context names no push run produces; each is skipped and named, not waited for.
+    required: false
+    default: gate
+  allow-first-release:
+    description: "'true' accepts exactly 1.0.0 when no vX.Y.Z tag exists; 'false' refuses every version then."
+    required: false
+    default: 'false'
+  github-token:
+    description: The token gh reads the repository with, normally github.token.
+    required: false
+    default: ${{ github.token }}
+outputs:
+  sha:
+    description: The verified 40-hex commit, set only when every check passed.
+    value: ${{ steps.verify.outputs.sha }}
+runs:
+  using: composite
+  steps:
+    - id: verify
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.github-token }}
+        RELEASE_DISPATCH_REF: ${{ github.ref }}
+        RELEASE_DISPATCH_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        RELEASE_DISPATCH_REPOSITORY: ${{ github.repository }}
+        RELEASE_DISPATCH_VERSION: ${{ inputs.version }}
+        RELEASE_DISPATCH_PULL_REQUEST_ONLY: ${{ inputs.pull-request-only }}
+        RELEASE_DISPATCH_ALLOW_FIRST_RELEASE: ${{ inputs.allow-first-release }}
+      run: python3 -I "$GITHUB_ACTION_PATH/main.py"
