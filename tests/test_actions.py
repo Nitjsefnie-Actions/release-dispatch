@@ -6,13 +6,23 @@ import subprocess
 import yaml
 
 from _action_harness import ROOT, load, run_action
-from _gh_double import REPO, SHA, Pages, verify_reads
+from _gh_double import (REPO, SHA, Pages, check_run, evidence, verify_reads,
+                        workflow_run)
 
 HEAD = subprocess.run(['git', 'rev-parse', 'HEAD'], check=True, capture_output=True, text=True,
                       cwd=ROOT).stdout.strip()
 GITHUB = {'ref': 'refs/heads/main', 'event.repository.default_branch': 'main',
           'repository': REPO, 'token': 'job-token'}
 TAG_OBJECT = {'sha': 'c' * 40, 'tag': 'v2.10.1', 'object': {'type': 'commit', 'sha': SHA}}
+
+
+def passing(contexts=('lint', 'gate'), tags=('v2.10.0',)):
+    """verify's reads with a passing push check for every context, so no run reaches a real
+    wait whichever contexts it waits for."""
+    reads = verify_reads(HEAD, contexts, tags)
+    reads.update(evidence([[workflow_run(sha=HEAD)]],
+                          [[check_run(name, sha=HEAD) for name in contexts]], HEAD))
+    return reads
 
 
 def stub(reads, writes=None):
@@ -32,7 +42,7 @@ def endpoints(outcome):
 
 def test_verify_runs_from_its_step_and_sets_the_verified_sha():
     before = status()
-    outcome = run_action('verify', {'version': '2.10.1'}, GITHUB, stub(verify_reads(HEAD)), ROOT)
+    outcome = run_action('verify', {'version': '2.10.1'}, GITHUB, stub(passing()), ROOT)
     assert (outcome.returncode, outcome.stderr, outcome.outputs) == (0, '', {'sha': HEAD})
     assert outcome.stdout.splitlines() == ['skipping pull-request-only required context: gate',
                                            f'verified release 2.10.1 on {HEAD}']
@@ -42,7 +52,7 @@ def test_verify_runs_from_its_step_and_sets_the_verified_sha():
 
 
 def test_verify_passes_each_input_through():
-    reads = verify_reads(HEAD, ('lint', 'gate', 'pr title'), tags=())
+    reads = passing(('lint', 'gate', 'pr title'), tags=())
     outcome = run_action('verify', {'version': '1.0.0', 'pull-request-only': 'gate\npr title\n',
                                     'allow-first-release': 'true', 'github-token': 'given'},
                          GITHUB, stub(reads), ROOT)
@@ -51,15 +61,13 @@ def test_verify_passes_each_input_through():
         'skipping pull-request-only required context: gate',
         'skipping pull-request-only required context: pr title']
     assert {call['token'] for call in outcome.gh} == {'given'}
-    # Only allow-first-release differs, so a run that ignored it would pass rather than wait.
-    refused = run_action('verify', {'version': '1.0.0', 'pull-request-only': 'gate\npr title'},
-                         GITHUB, stub(reads), ROOT)
+    refused = run_action('verify', {'version': '1.0.0'}, GITHUB, stub(reads), ROOT)
     assert refused.returncode == 1 and 'no vX.Y.Z tag exists' in refused.stderr
 
 
 def test_verify_refuses_an_invalid_allow_first_release_and_sets_no_sha():
     outcome = run_action('verify', {'version': '2.10.1', 'allow-first-release': 'yes'}, GITHUB,
-                         stub(verify_reads(HEAD)), ROOT)
+                         stub(passing()), ROOT)
     assert (outcome.returncode, outcome.outputs, outcome.gh) == (1, {'sha': ''}, [])
     assert "allow-first-release must be 'true' or 'false', not 'yes'" in outcome.stderr
 
@@ -68,7 +76,7 @@ def test_each_action_refuses_a_dispatch_off_the_default_branch_before_any_read()
     github = {**GITHUB, 'ref': 'refs/heads/feature'}
     for action, inputs in (('verify', {'version': '2.10.1'}),
                            ('publish', {'version': '2.10.1', 'sha': SHA})):
-        outcome = run_action(action, inputs, github, stub(verify_reads(HEAD)), ROOT)
+        outcome = run_action(action, inputs, github, stub(passing()), ROOT)
         assert (outcome.returncode, outcome.gh) == (1, [])
         assert outcome.stderr == (f"release dispatch: cannot {action} {REPO} version '2.10.1': "
                                   'Release dispatch requires the main branch.\n')
