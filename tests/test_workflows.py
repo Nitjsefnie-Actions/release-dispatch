@@ -80,6 +80,33 @@ def run_step(name, cwd, tools=None, **env):
     return done.returncode, done.stdout + done.stderr
 
 
+def _published(event):
+    """Check names (a job's `name:`, else its id) the workflows `event` runs publish. A push
+    counts only on main; a path-filtered trigger, which no required context can have, counts for
+    neither."""
+    names = set()
+    for path in sorted((ROOT / '.github/workflows').glob('*.yml')):
+        workflow = yaml.load(path.read_text(encoding='utf-8'), Loader=yaml.BaseLoader)
+        if event not in workflow['on']:
+            continue
+        trigger = workflow['on'][event] or {}
+        if {'paths', 'paths-ignore'} & set(trigger) or (
+                event == 'push' and 'main' not in trigger.get('branches', ['main'])):
+            continue
+        names |= {job.get('name', job_id) for job_id, job in workflow['jobs'].items()
+                  if 'event_name' not in job.get('if', '')}
+    return names
+
+
+def test_every_check_a_pull_request_run_publishes_is_also_published_on_main():
+    # verify waits for every required context but the pull-request-only `gate` (pr-gate.yml, a
+    # pull_request_target workflow) on a push run of main's head, so a check the pull request
+    # requires and main's push never publishes would refuse every release.
+    pull_request = _published('pull_request')
+    assert pull_request, 'no workflow runs on pull_request: the reader is broken'
+    assert pull_request <= _published('push'), pull_request - _published('push')
+
+
 def test_the_checks_follow_setup_python_directly():
     # On the interpreter setup-python put on PATH; a stale, mis-scoped head never pays for
     # the installs.
@@ -152,12 +179,16 @@ def test_actionlint_reads_every_workflow_and_a_wrapper_mirroring_each_sub_action
                                                       *action['runs']['steps']]
 
 
-def test_zizmor_audits_every_action_and_the_workflows(tmp_path):
+# 0 is a clean audit and 13 a finding (zizmor exits 11-14 on findings, 1 on an audit error it
+# retries); the step must hand a finding's status on at once.
+@pytest.mark.parametrize('status', (0, 13))
+def test_zizmor_audits_every_action_and_the_workflows(tmp_path, status):
     (tmp_path / 'work').mkdir()
     record = tmp_path / 'zizmor.json'
     returncode, output = run_step('zizmor', tmp_path / 'work', {'zizmor': (
-        f'import json, sys\njson.dump(sys.argv[1:], open({str(record)!r}, "w"))\n')})
-    assert returncode == 0, output
+        f'import json, sys\njson.dump(sys.argv[1:], open({str(record)!r}, "w"))\n'
+        f'sys.exit({status})\n')})
+    assert returncode == status, output
     audited = [arg for arg in json.loads(record.read_text(encoding='utf-8'))
                if not arg.startswith('-')]
     assert sorted(audited) == sorted(['.github/workflows/', *(
