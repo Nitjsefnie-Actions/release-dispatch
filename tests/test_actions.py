@@ -1,5 +1,9 @@
-"""Each sub-action's shipped step, run with a replayed gh on PATH."""
+"""Each sub-action's shipped step, run with a replayed gh on PATH, and the README install block
+read as YAML."""
+import re
 import subprocess
+
+import yaml
 
 from _action_harness import ROOT, run_action
 from _gh_double import REPO, SHA, Pages, verify_reads
@@ -77,4 +81,43 @@ def test_publish_runs_from_its_step_with_its_inputs():
     assert endpoints(outcome) == [f'repos/{REPO}/tags', *writes]
     assert f'object={SHA}' in outcome.gh[1]['argv']
     assert {call['token'] for call in outcome.gh} == {'given'}
+
+
+def install_block():
+    blocks = re.findall(r'^```yaml\n(.*?)^```$', (ROOT / 'README.md').read_text(encoding='utf-8'),
+                        re.MULTILINE | re.DOTALL)
+    assert len(blocks) == 1
+    return blocks[0], yaml.load(blocks[0], Loader=yaml.BaseLoader)
+
+
+def test_the_readme_install_block_is_the_whole_consumer_workflow():
+    text, workflow = install_block()
+    assert set(workflow) == {'name', 'on', 'permissions', 'concurrency', 'jobs'}
+    assert workflow['name'] == 'release dispatch'
+    assert set(workflow['on']) == {'workflow_dispatch'}
+    assert set(workflow['on']['workflow_dispatch']['inputs']) == {'version'}
+    assert workflow['permissions'] == {}
+    assert workflow['concurrency'] == {'group': 'release-dispatch', 'cancel-in-progress': 'false'}
+    jobs = workflow['jobs']
+    assert set(jobs) == {'verify', 'publish'}
+    verify, publish = jobs['verify'], jobs['publish']
+    assert set(verify) == {'runs-on', 'timeout-minutes', 'permissions', 'outputs', 'steps'}
+    assert set(publish) == {'needs', 'runs-on', 'timeout-minutes', 'permissions', 'steps'}
+    assert (verify['runs-on'], verify['timeout-minutes'], verify['permissions']) == (
+        'ubuntu-latest', '50', {'contents': 'read', 'actions': 'read', 'checks': 'read'})
+    assert (publish['runs-on'], publish['timeout-minutes'], publish['permissions']) == (
+        'ubuntu-latest', '10', {'contents': 'write'})
+    assert publish['needs'] == 'verify'
+    assert verify['outputs'] == {'sha': '${{ steps.verify.outputs.sha }}'}
+    checkout, step = verify['steps']
+    assert checkout['uses'].split('@')[0] == 'actions/checkout' and set(checkout) == {'uses',
+                                                                                      'with'}
+    assert step['uses'].split('@')[0] == 'Nitjsefnie-Actions/release-dispatch/verify'
+    assert (set(step), step['id'], step['with']) == ({'id', 'uses', 'with'}, 'verify',
+                                                     {'version': '${{ inputs.version }}'})
+    [step] = publish['steps']
+    assert step['uses'].split('@')[0] == 'Nitjsefnie-Actions/release-dispatch/publish'
+    assert (set(step), step['with']) == ({'uses', 'with'}, {
+        'version': '${{ inputs.version }}', 'sha': '${{ needs.verify.outputs.sha }}'})
+    assert 'secrets.' not in text
 
