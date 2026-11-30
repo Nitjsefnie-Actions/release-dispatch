@@ -35,8 +35,8 @@ Fixes #
      and say why when a gate was skipped. Add boxes for any other gate you ran;
      at most one sentence per box. If nothing was run, say so and why. -->
 
-- [ ] Test suite
-- [ ] Lint and static checks
+- [ ] Test suite (`python -m pytest -n auto tests/`)
+- [ ] Python lint and types (ruff, pycodestyle, pylint, pyright ratchet)
 - [ ] Workflow and action lint (actionlint and zizmor)
 - [ ] CI
 
