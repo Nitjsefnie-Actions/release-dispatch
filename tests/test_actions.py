@@ -82,6 +82,20 @@ def test_each_action_refuses_a_dispatch_off_the_default_branch_before_any_read()
                                   'Release dispatch requires the main branch.\n')
 
 
+def test_each_action_takes_the_default_branch_from_the_event():
+    github = {**GITHUB, 'ref': 'refs/heads/trunk', 'event.repository.default_branch': 'trunk'}
+    reads = passing()
+    reads[f'repos/{REPO}/branches/trunk'] = reads.pop(f'repos/{REPO}/branches/main')
+    outcome = run_action('verify', {'version': '2.10.1'}, github, stub(reads), ROOT)
+    assert (outcome.returncode, outcome.outputs) == (0, {'sha': HEAD}), outcome.stderr
+    assert endpoints(outcome)[0] == f'repos/{REPO}/branches/trunk'
+    writes = {f'repos/{REPO}/git/tags': TAG_OBJECT, f'repos/{REPO}/git/refs': {},
+              f'repos/{REPO}/releases': {}}
+    outcome = run_action('publish', {'version': '2.10.1', 'sha': SHA}, github,
+                         stub({f'repos/{REPO}/tags': Pages([[]])}, writes), ROOT)
+    assert outcome.returncode == 0, outcome.stderr
+
+
 def test_publish_runs_from_its_step_with_its_inputs():
     writes = {f'repos/{REPO}/git/tags': TAG_OBJECT, f'repos/{REPO}/git/refs': {},
               f'repos/{REPO}/releases': {}}
