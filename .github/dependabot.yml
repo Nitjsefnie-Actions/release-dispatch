@@ -13,3 +13,45 @@ updates:
       # Dependabot writes its own commit messages, so the scope in
       # `ci(deps):` exists only because this line appends it.
       include: scope
+    groups:
+      # Every action bump rides in one version-update pull request,
+      # codeql-action included: `init` and `analyze` both sit in
+      # .github/workflows/codeql.yml and must stay on one revision (`analyze`
+      # fails when its revision differs from `init`'s), so a bump that
+      # arrives as one pull request per `uses:` line can never go green.
+      # SARIF upload sits in .github/workflows/scorecard.yml, a separate
+      # workflow, and rides along without sharing that requirement.
+      github-actions:
+        patterns:
+          - "*"
+      # A group without `applies-to` covers version updates only; without
+      # this group a security bump would arrive outside the version group,
+      # one pull request per `uses:` line, leaving `init` and `analyze` on
+      # different revisions inside .github/workflows/codeql.yml.
+      github-actions-security:
+        applies-to: security-updates
+        patterns:
+          - "*"
+
+  - package-ecosystem: pip
+    directory: /
+    schedule:
+      interval: weekly
+      day: wednesday
+      time: "04:30"
+      timezone: Etc/UTC
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: build
+      include: scope
+    groups:
+      # One version-update pull request for every requirements*.txt pin,
+      # and one for security updates: a group without `applies-to` covers
+      # version updates only.
+      pip:
+        patterns:
+          - "*"
+      pip-security:
+        applies-to: security-updates
+        patterns:
+          - "*"
