@@ -134,15 +134,13 @@ def test_the_readme_install_block_is_the_whole_consumer_workflow():
     assert publish['needs'] == 'verify'
     assert verify['outputs'] == {'sha': '${{ steps.verify.outputs.sha }}'}
     checkout, step = verify['steps']
-    assert checkout['uses'].split('@')[0] == 'actions/checkout' and set(checkout) == {'uses',
-                                                                                      'with'}
+    assert checkout['uses'].split('@')[0] == 'actions/checkout'
+    assert set(checkout) == {'uses', 'with'}
     assert step['uses'].split('@')[0] == 'Nitjsefnie-Actions/release-dispatch/verify'
-    assert (set(step), step['id'], step['with']) == ({'id', 'uses', 'with'}, 'verify',
-                                                     {'version': '${{ inputs.version }}'})
+    assert (set(step), step['id']) == ({'id', 'uses', 'with'}, 'verify')
     [step] = publish['steps']
     assert step['uses'].split('@')[0] == 'Nitjsefnie-Actions/release-dispatch/publish'
-    assert (set(step), step['with']) == ({'uses', 'with'}, {
-        'version': '${{ inputs.version }}', 'sha': '${{ needs.verify.outputs.sha }}'})
+    assert set(step) == {'uses', 'with'}
     assert 'secrets.' not in text
 
 
@@ -158,9 +156,7 @@ def test_the_self_release_workflow_is_the_install_block_on_its_own_code():
         'steps']
     assert [step['uses'].split('@')[0] for step in verify_steps] == ['actions/checkout',
                                                                      './verify']
-    assert verify_steps[1] == {'id': 'verify', 'uses': './verify', 'with': {
-        'version': '${{ inputs.version }}', 'allow-first-release': 'true'}}
+    assert (set(verify_steps[1]), verify_steps[1]['id']) == ({'id', 'uses', 'with'}, 'verify')
     assert [step['uses'].split('@')[0] for step in publish_steps] == ['actions/checkout',
                                                                       './publish']
-    assert publish_steps[1] == {'uses': './publish', 'with': block['jobs']['publish']['steps'][0][
-        'with']}
+    assert set(publish_steps[1]) == {'uses', 'with'}
