@@ -99,7 +99,7 @@ def run_action(action: str, inputs: Dict[str, str], github: Dict[str, str],
                    'GITHUB_ACTION_PATH': str(ROOT / action), 'GITHUB_WORKSPACE': str(workspace)}
             env.update({key: render(value, context) for key, value in step.get('env', {}).items()})
             bash = [shutil.which('bash'), '--noprofile', '--norc', '-eo', 'pipefail', '-c']
-            done = subprocess.run(bash + [step['run']], cwd=workspace, env=env, timeout=120,
+            done = subprocess.run(bash + [step['run']], cwd=workspace, env=env, timeout=30,
                                   capture_output=True, text=True, check=False)
             stdout, stderr, returncode = (stdout + done.stdout, stderr + done.stderr,
                                           done.returncode)
