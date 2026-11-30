@@ -1,11 +1,11 @@
 """Each sub-action's shipped step, run with a replayed gh on PATH, and the README install block
-read as YAML."""
+and self-release workflow read as YAML."""
 import re
 import subprocess
 
 import yaml
 
-from _action_harness import ROOT, run_action
+from _action_harness import ROOT, load, run_action
 from _gh_double import REPO, SHA, Pages, verify_reads
 
 HEAD = subprocess.run(['git', 'rev-parse', 'HEAD'], check=True, capture_output=True, text=True,
@@ -121,3 +121,22 @@ def test_the_readme_install_block_is_the_whole_consumer_workflow():
         'version': '${{ inputs.version }}', 'sha': '${{ needs.verify.outputs.sha }}'})
     assert 'secrets.' not in text
 
+
+def test_the_self_release_workflow_is_the_install_block_on_its_own_code():
+    _, block = install_block()
+    workflow = load(ROOT / '.github/workflows/release-dispatch.yml')
+    shape = {key: value for key, value in workflow.items() if key != 'jobs'}
+    assert shape == {key: value for key, value in block.items() if key != 'jobs'}
+    for name in ('verify', 'publish'):
+        assert {key: value for key, value in workflow['jobs'][name].items() if key != 'steps'} == {
+            key: value for key, value in block['jobs'][name].items() if key != 'steps'}
+    verify_steps, publish_steps = workflow['jobs']['verify']['steps'], workflow['jobs']['publish'][
+        'steps']
+    assert [step['uses'].split('@')[0] for step in verify_steps] == ['actions/checkout',
+                                                                     './verify']
+    assert verify_steps[1] == {'id': 'verify', 'uses': './verify', 'with': {
+        'version': '${{ inputs.version }}', 'allow-first-release': 'true'}}
+    assert [step['uses'].split('@')[0] for step in publish_steps] == ['actions/checkout',
+                                                                      './publish']
+    assert publish_steps[1] == {'uses': './publish', 'with': block['jobs']['publish']['steps'][0][
+        'with']}
