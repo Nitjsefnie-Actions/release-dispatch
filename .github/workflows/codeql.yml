@@ -59,8 +59,8 @@ jobs:
 
     strategy:
       # One entry per language CodeQL analyses here: `python` for the
-      # release_dispatch/ package, the sub-actions' entry points and the
-      # scripts/ modules, `actions` for the workflow and action files.
+      # release_dispatch/ package and the sub-actions' entry points,
+      # `actions` for the workflow and action files.
       # matrix.language feeds the job name, the init step's `languages:`, and
       # the analyze step's `category:`, so each entry lands as its own check.
       fail-fast: false

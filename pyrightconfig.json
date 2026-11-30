@@ -6,7 +6,6 @@
         "release_dispatch",
         "verify",
         "publish",
-        "scripts/ci",
         "tests"
     ],
     "exclude": [
