@@ -38,7 +38,7 @@ def run_verify(gh, env, clock=None):
     real wait is cut off after 10 s rather than hanging the suite."""
     clock = clock or Clock()
     timer = getattr(signal, 'setitimer', None)
-    if timer:
+    if timer is not None:
         previous = signal.signal(signal.SIGALRM, stalled)
         timer(signal.ITIMER_REAL, 10)
     try:
@@ -46,7 +46,7 @@ def run_verify(gh, env, clock=None):
                                                                sleep=clock.sleep)):
             return verify.main(env, read=gh)
     finally:
-        if timer:
+        if timer is not None:
             timer(signal.ITIMER_REAL, 0)
             signal.signal(signal.SIGALRM, previous)
 
@@ -79,7 +79,7 @@ def surface(command, error, version='2.10.1'):
     ('refs/heads/', ''),
 ))
 def test_a_dispatch_off_the_default_branch_refuses_before_any_read(tmp_path, capsys, ref,
-                                                                    default):
+                                                                   default):
     env = environ(tmp_path, RELEASE_DISPATCH_REF=ref, RELEASE_DISPATCH_DEFAULT_BRANCH=default)
     for command, run in (('verify', lambda gh: run_verify(gh, env)),
                          ('publish', lambda gh: publish.main(env, read=gh, write=gh))):
@@ -144,7 +144,7 @@ def test_verify_writes_the_output_only_after_every_check_passed(tmp_path, capsys
 
 
 @pytest.mark.parametrize('payload,error', (({}, "'commit'"), ({'commit': None}, None),
-                                            ({'commit': {}}, "'sha'")))
+                                           ({'commit': {}}, "'sha'")))
 def test_malformed_api_data_exits_1_through_the_failure_surface(tmp_path, capsys, payload,
                                                                 error):
     reads = verify_reads(HEAD)

@@ -79,7 +79,7 @@ def test_an_existing_tag_on_a_later_page_refuses_before_any_write():
 
 
 @pytest.mark.parametrize('fail_at,attempt', ((1, 'annotated tag v2.10.1'),
-                                              (2, 'tag ref v2.10.1'), (3, 'release v2.10.1')))
+                                             (2, 'tag ref v2.10.1'), (3, 'release v2.10.1')))
 def test_a_failed_write_names_its_attempt_and_stops_the_later_writes(fail_at, attempt):
     gh = Gh({TAGS: Pages([[]])}, answers(fail_at=fail_at))
     assert refuses(partial(publish.publish, gh, gh, REPO, '2.10.1', SHA), attempt) == (

@@ -52,7 +52,7 @@ def test_a_malformed_version_refuses_before_the_tags_read(version):
 
 @pytest.mark.parametrize('pages,latest,accepted,refused', HISTORIES)
 def test_only_the_three_successors_of_the_numerically_latest_tag_release(pages, latest, accepted,
-                                                                          refused):
+                                                                         refused):
     for version in refused:
         gh = tags(pages)
         assert refuses(partial(verify.validate_version, gh, REPO, version,
@@ -225,5 +225,5 @@ def test_a_gate_only_ruleset_refuses_and_a_near_miss_name_is_still_waited_for():
     refuses(partial(run_verify, Gh(verify_reads(ROOT_HEAD, ('gate',)))),
             'require-ci-aggregate has no push-checked contexts')
     refuses(partial(run_verify, Gh(verify_reads(ROOT_HEAD, ('lint', 'gate', 'gate (extra)',
-                                                              'Gate')))),
+                                                            'Gate')))),
             "registration grace: ['Gate', 'gate (extra)']")

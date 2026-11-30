@@ -138,7 +138,7 @@ def test_a_success_at_the_last_poll_before_the_deadline_is_accepted():
     clock = Clock()
     gh = poll(lambda: [[workflow_run()]], lambda: [[
         check_run() if clock.elapsed() >= 2680 else check_run(conclusion=None,
-                                                               status='in_progress')]])
+                                                              status='in_progress')]])
     assert wait(gh, clock).sleeps == [20] * 134
 
 
@@ -146,7 +146,7 @@ def test_a_poll_at_the_deadline_refuses_even_when_every_context_passed():
     clock = Clock()
     gh = poll(lambda: [[workflow_run()]], lambda: [[
         check_run() if clock.elapsed() >= 2700 else check_run(conclusion=None,
-                                                               status='in_progress')]])
+                                                              status='in_progress')]])
     assert refuses(partial(wait, gh, clock), 'deadline') == (
         f'release on {SHA} reached the 2700s deadline; unsatisfied: []')
     assert clock.sleeps == [20] * 135
