@@ -68,7 +68,7 @@ jobs:
           # The cell .github/ci-thresholds.json records.
           cell: ${{ matrix.os }} / Python ${{ matrix.python }}
           shard: ${{ matrix.shard }}
-          source: release_dispatch,scripts/ci
+          source: release_dispatch
       - name: Lint Python
         run: python -m ruff check --select E9,F63,F7,F82 .
 
