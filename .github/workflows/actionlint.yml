@@ -132,14 +132,17 @@ jobs:
           sha=${pin#*@}
           sha=${sha%% *}
           comment=${pin#*# }
-          tags=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=10" --jq '[.[] | select((.draft or .prerelease) | not)][:2][].tag_name')
+          # Every page, so drafts and prereleases can never crowd out a release.
+          released=$(gh api --paginate -H 'Cache-Control: no-cache' "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+            --jq '.[] | select((.draft or .prerelease) | not) | .tag_name')
+          tags=$(printf '%s\n' "$released" | sed -n '1,2p')
           if [ -z "$tags" ]; then
             echo "No release is published yet, so README.md's pin $sha names none."
             exit 0
           fi
           while read -r tag; do
             [ -n "$tag" ] || continue
-            if [ "$(gh api "repos/$GITHUB_REPOSITORY/commits/$tag" --jq .sha)" = "$sha" ]; then
+            if [ "$(gh api -H 'Cache-Control: no-cache' "repos/$GITHUB_REPOSITORY/commits/$tag" --jq .sha)" = "$sha" ]; then
               if [ "$comment" != "$tag" ]; then
                 echo "README.md pins $tag but its comment reads '$comment'."
                 exit 1
