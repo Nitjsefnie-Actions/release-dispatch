@@ -1,0 +1,53 @@
+name: release dispatch
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to release (for example, 1.0.0)'
+        required: true
+        type: string
+
+permissions: {}
+
+concurrency:
+  group: release-dispatch
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    permissions:
+      contents: read
+      actions: read
+      checks: read
+    outputs:
+      sha: ${{ steps.verify.outputs.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - id: verify
+        uses: ./verify # zizmor: ignore[self-repository]
+        with:
+          version: ${{ inputs.version }}
+          allow-first-release: 'true'
+
+  publish:
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      # The code that publishes is the commit verify cleared.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.verify.outputs.sha }}
+          persist-credentials: false
+      - uses: ./publish # zizmor: ignore[self-repository]
+        with:
+          version: ${{ inputs.version }}
+          sha: ${{ needs.verify.outputs.sha }}
