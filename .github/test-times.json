@@ -3,48 +3,48 @@
   "cells": {
     "ubuntu-latest / Python 3.14": {
       "tests/test_actions.py": [
-        2.7
+        4.82
       ],
       "tests/test_cli.py": [
-        0.61
+        0.95
       ],
       "tests/test_publish.py": [
-        0.03
+        0.02
       ],
       "tests/test_type_ratchet.py": [
-        0.56
+        1.06
       ],
       "tests/test_verify.py": [
-        0.15
+        0.45
       ],
       "tests/test_wait.py": [
-        0.17
+        0.15
       ],
       "tests/test_workflows.py": [
-        4.67
+        12.09
       ]
     },
     "ubuntu-latest / Python 3.15": {
       "tests/test_actions.py": [
-        3.09
+        5.44
       ],
       "tests/test_cli.py": [
-        0.92
+        1.66
       ],
       "tests/test_publish.py": [
-        0.08
+        0.05
       ],
       "tests/test_type_ratchet.py": [
-        0.83
+        1.39
       ],
       "tests/test_verify.py": [
-        0.25
+        0.44
       ],
       "tests/test_wait.py": [
         0.19
       ],
       "tests/test_workflows.py": [
-        5.51
+        13.38
       ]
     }
   }
