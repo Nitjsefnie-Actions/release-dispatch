@@ -18,7 +18,7 @@ count of a real run of the pinned checker over the tree it gates:
 
         pyright --outputjson > report.json
         python scripts/ci/type_ratchet.py report.json
-        # type errors: 8 measured, 8 recorded: within baseline
+        # type errors: 0 measured, 0 recorded: within baseline
 
 With --tighten, a complete report whose error count is strictly lower
 atomically lowers the baseline: exit 0 changed, 3 unchanged, 2 invalid.

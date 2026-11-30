@@ -2,6 +2,7 @@
 import inspect
 import subprocess
 from functools import partial
+from typing import AbstractSet
 
 import pytest
 
@@ -15,7 +16,7 @@ RUNS = f'repos/{REPO}/actions/runs?head_sha={SHA}'
 CHECKS = f'repos/{REPO}/commits/{SHA}/check-runs?filter=all'
 
 
-def wait(gh, clock=None, required=frozenset({'lint'}), **bounds):
+def wait(gh, clock=None, required: AbstractSet[str] = frozenset({'lint'}), **bounds):
     clock = clock or Clock()
     verify.wait(gh, REPO, SHA, set(required), clock=clock.now, sleep=clock.sleep, **bounds)
     return clock
