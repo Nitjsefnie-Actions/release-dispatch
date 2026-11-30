@@ -149,11 +149,13 @@ def test_verify_reads_the_default_branch_it_is_given():
     assert gh.endpoints()[0] == f'repos/{REPO}/branches/trunk'
 
 
-def test_a_branch_that_moved_past_the_checkout_refuses_before_any_other_read():
+@pytest.mark.parametrize('version', ('2.10.1', 'v2.10.1'))
+def test_a_branch_that_moved_past_the_checkout_refuses_before_any_other_read(version):
+    # A malformed version too: the head is pinned and matched before the version is read.
     moved = 'f' * 40
     gh = Gh(verify_reads(moved))
-    assert refuses(partial(run_verify, gh), 'moved') == (
-        f'refusing release 2.10.1: main moved to {moved}, checkout is {ROOT_HEAD}; '
+    assert refuses(partial(run_verify, gh, version), 'moved') == (
+        f'refusing release {version}: main moved to {moved}, checkout is {ROOT_HEAD}; '
         're-dispatch on main')
     assert gh.endpoints() == [f'repos/{REPO}/branches/main']
 

@@ -163,7 +163,8 @@ def test_a_failure_seen_at_the_deadline_names_the_failure_not_the_deadline():
 def test_the_grace_and_deadline_bounds_cut_the_last_sleep_short():
     for checks, message, sleeps in (
             ([], 'no qualifying check within the 35s registration grace', [20, 15]),
-            ([check_run(status='queued', conclusion=None)], 'reached the 65s deadline',
+            ([check_run(status='queued', conclusion=None)],
+             f"release on {SHA} reached the 65s deadline; unsatisfied: ['lint']",
              [20, 20, 20, 5])):
         clock = Clock()
         gh = Gh(evidence([[workflow_run()]], [checks]))
@@ -205,3 +206,9 @@ def test_a_failed_read_or_malformed_json_refuses_without_sleeping(endpoint, faul
         f'cannot read {endpoint}: ')
     assert clock.sleeps == []
 
+
+@pytest.mark.parametrize('actor', ('dependabot', 'dependabot-preview[bot]', 'renovate[bot]',
+                                   'Dependabot[bot]'))
+def test_only_the_exact_dependabot_actor_is_excluded(actor):
+    gh = Gh(evidence([[workflow_run(actor=actor)]], [[check_run()]]))
+    assert wait(gh).sleeps == []
