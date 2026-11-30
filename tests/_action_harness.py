@@ -1,6 +1,7 @@
 """Run a composite action's shipped `run:` steps as the runner does: bash from the workspace,
-`${{ inputs.* }}`, `${{ github.* }}` and step outputs rendered into each step's `env:`, and a
-PATH holding only python3, git and a replayed `gh`.
+`${{ inputs.* }}`, `${{ github.* }}` and step outputs rendered into each step's `env:`, a
+PATH holding only python3, git and a replayed `gh`, and a PYTHONPATH whose `json` module fails
+on import, so a step must run Python isolated (-I).
 
 It models only the shapes this repository's action files use and raises AssertionError on
 anything else."""
@@ -61,12 +62,16 @@ def _tools(bin_dir: Path, spec: Dict[str, Any], log: Path) -> None:
     spec_path = bin_dir.parent / 'gh-spec.json'
     spec_path.write_text(json.dumps(spec), encoding='utf-8')
     (bin_dir / 'gh').write_text(
-        f'#!{sys.executable}\nimport sys\nsys.path.insert(0, {str(TESTS)!r})\n'
+        f'#!{sys.executable} -I\nimport sys\nsys.path.insert(0, {str(TESTS)!r})\n'
         f'from _gh_double import stub\nstub({str(spec_path)!r}, {str(log)!r})\n',
         encoding='utf-8')
     for name in ('python3', 'gh'):
         (bin_dir / name).chmod(0o755)
     (bin_dir / 'git').symlink_to(str(shutil.which('git')))
+    shadow = bin_dir.parent / 'shadow'
+    shadow.mkdir()
+    (shadow / 'json.py').write_text("raise ImportError('PYTHONPATH reached the step')\n",
+                                    encoding='utf-8')
 
 
 def run_action(action: str, inputs: Dict[str, str], github: Dict[str, str],
@@ -96,6 +101,7 @@ def run_action(action: str, inputs: Dict[str, str], github: Dict[str, str],
             output = Path(scratch, f'output-{number}')
             output.write_text('', encoding='utf-8')
             env = {'PATH': str(bin_dir), 'HOME': scratch, 'GITHUB_OUTPUT': str(output),
+                   'PYTHONPATH': str(Path(scratch, 'shadow')),
                    'GITHUB_ACTION_PATH': str(ROOT / action), 'GITHUB_WORKSPACE': str(workspace)}
             env.update({key: render(value, context) for key, value in step.get('env', {}).items()})
             bash = [shutil.which('bash'), '--noprofile', '--norc', '-eo', 'pipefail', '-c']
