@@ -8,8 +8,8 @@
     8826
   ],
   ".github/workflows/codeql.yml": [
-    1907,
-    2820
+    1888,
+    2801
   ],
   ".github/workflows/lint.yml": [
     1525,
@@ -31,10 +31,6 @@
     451,
     2573
   ],
-  ".github/workflows/types.yml": [
-    1333,
-    3007
-  ],
   "release_dispatch/__init__.py": [
     138,
     167
@@ -42,10 +38,6 @@
   "release_dispatch/rules.py": [
     201,
     1156
-  ],
-  "scripts/ci/type_ratchet.py": [
-    1284,
-    4196
   ],
   "tests/_action_harness.py": [
     908,
