@@ -1,0 +1,51 @@
+{
+  "schema_version": 2,
+  "cells": {
+    "ubuntu-latest / Python 3.14": {
+      "tests/test_actions.py": [
+        2.7
+      ],
+      "tests/test_cli.py": [
+        0.61
+      ],
+      "tests/test_publish.py": [
+        0.03
+      ],
+      "tests/test_type_ratchet.py": [
+        0.56
+      ],
+      "tests/test_verify.py": [
+        0.15
+      ],
+      "tests/test_wait.py": [
+        0.17
+      ],
+      "tests/test_workflows.py": [
+        4.67
+      ]
+    },
+    "ubuntu-latest / Python 3.15": {
+      "tests/test_actions.py": [
+        3.09
+      ],
+      "tests/test_cli.py": [
+        0.92
+      ],
+      "tests/test_publish.py": [
+        0.08
+      ],
+      "tests/test_type_ratchet.py": [
+        0.83
+      ],
+      "tests/test_verify.py": [
+        0.25
+      ],
+      "tests/test_wait.py": [
+        0.19
+      ],
+      "tests/test_workflows.py": [
+        5.51
+      ]
+    }
+  }
+}

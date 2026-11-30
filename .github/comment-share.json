@@ -1,0 +1,66 @@
+{
+  ".github/dependabot.yml": [
+    842,
+    1371
+  ],
+  ".github/workflows/actionlint.yml": [
+    4606,
+    8664
+  ],
+  ".github/workflows/audit.yml": [
+    2754,
+    4660
+  ],
+  ".github/workflows/codeql.yml": [
+    1907,
+    2820
+  ],
+  ".github/workflows/lint.yml": [
+    1525,
+    2583
+  ],
+  ".github/workflows/pr-gate.yml": [
+    408,
+    1045
+  ],
+  ".github/workflows/scorecard.yml": [
+    202,
+    1196
+  ],
+  ".github/workflows/secrets.yml": [
+    1400,
+    1859
+  ],
+  ".github/workflows/tests.yml": [
+    451,
+    2573
+  ],
+  ".github/workflows/types.yml": [
+    1333,
+    3007
+  ],
+  "release_dispatch/__init__.py": [
+    138,
+    167
+  ],
+  "release_dispatch/rules.py": [
+    201,
+    1156
+  ],
+  "scripts/ci/type_ratchet.py": [
+    1284,
+    4196
+  ],
+  "tests/_action_harness.py": [
+    908,
+    5220
+  ],
+  "tests/_clock.py": [
+    62,
+    302
+  ],
+  "tests/_gh_double.py": [
+    996,
+    5737
+  ]
+}
