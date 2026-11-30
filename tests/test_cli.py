@@ -202,3 +202,14 @@ def test_main_sleeps_and_reads_the_clock_through_the_time_module(tmp_path, capsy
     assert clock.sleeps == [20] * 30
     assert "registration grace: ['types']" in capsys.readouterr().err
 
+
+@pytest.mark.parametrize('output,reason', (('directory', 'Is a directory'),
+                                           ('nul', 'embedded null byte')))
+def test_an_os_or_value_error_from_the_output_reaches_the_failure_surface(tmp_path, capsys,
+                                                                          output, reason):
+    # A NUL cannot come from a real environment; it is the one route to ValueError here.
+    path = str(tmp_path) if output == 'directory' else str(tmp_path / 'out\0put')
+    assert run_verify(Gh(verify_reads(HEAD)), environ(tmp_path, GITHUB_OUTPUT=path)) == 1
+    err = capsys.readouterr().err
+    assert err.startswith(f"release dispatch: cannot verify {REPO} version '2.10.1': ")
+    assert reason in err and err.count('\n') == 1
