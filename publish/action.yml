@@ -1,0 +1,25 @@
+name: release-dispatch publish
+description: Create the annotated vX.Y.Z tag on verify's commit, its ref and a release with generated notes, refusing a tag that already exists.
+inputs:
+  version:
+    description: The version to release, X.Y.Z.
+    required: true
+  sha:
+    description: The commit to tag, verify's sha output.
+    required: true
+  github-token:
+    description: The token gh writes the tag and release with, normally github.token.
+    required: false
+    default: ${{ github.token }}
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.github-token }}
+        RELEASE_DISPATCH_REF: ${{ github.ref }}
+        RELEASE_DISPATCH_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        RELEASE_DISPATCH_REPOSITORY: ${{ github.repository }}
+        RELEASE_DISPATCH_VERSION: ${{ inputs.version }}
+        RELEASE_DISPATCH_SHA: ${{ inputs.sha }}
+      run: python3 -I "$GITHUB_ACTION_PATH/main.py"
