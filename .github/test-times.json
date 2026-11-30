@@ -39,7 +39,8 @@
         0.05
       ],
       "tests/test_type_ratchet.py": [
-        1.39
+        1.39,
+        0.28
       ],
       "tests/test_verify.py": [
         0.44
@@ -54,7 +55,8 @@
     },
     "macos-latest / Python 3.14": {
       "tests/test_actions.py": [
-        3.73
+        3.73,
+        1.94
       ],
       "tests/test_cli.py": [
         0.5
@@ -95,7 +97,8 @@
         0.03
       ],
       "tests/test_workflows.py": [
-        5.96
+        5.96,
+        8.25
       ]
     },
     "windows-latest / Python 3.14": {
