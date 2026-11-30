@@ -32,8 +32,10 @@ publish/*
 !publish/main.py
 !tests/
 tests/*
+!tests/_action_harness.py
 !tests/_clock.py
 !tests/_gh_double.py
+!tests/test_actions.py
 !tests/test_cli.py
 !tests/test_publish.py
 !tests/test_verify.py
