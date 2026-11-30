@@ -49,8 +49,8 @@ def required_contexts(read, repository):
     return contexts
 
 
-def wait(read, repository, sha, required, *, clock=time.monotonic, sleep=time.sleep,
-         timeout=TIMEOUT, grace=GRACE, interval=INTERVAL):
+def wait(read, repository, sha, required, *, clock, sleep, timeout=TIMEOUT, grace=GRACE,
+         interval=INTERVAL):
     """Wait, bounded, for each required context's own successful check on a push of `sha`."""
     started = clock()
     while True:
@@ -95,7 +95,7 @@ def checkout_head(workspace, version):
 
 
 def verify(read, repository, branch, version, *, pull_request_only, allow_first_release,
-           workspace, clock=time.monotonic, sleep=time.sleep):
+           workspace, clock, sleep):
     """The verified SHA: the branch head, checked out, a successor version, its checks passed."""
     sha = rules.commit_sha(github.get(read, f'repos/{repository}/branches/{branch}')
                            ['commit']['sha'])
@@ -119,7 +119,7 @@ def _allow_first_release(value):
     return value == 'true'
 
 
-def main(environ=None, *, read=github.run, clock=time.monotonic, sleep=time.sleep):
+def main(environ=None, *, read=github.run):
     environ = os.environ if environ is None else environ
 
     def body():
@@ -130,7 +130,8 @@ def main(environ=None, *, read=github.run, clock=time.monotonic, sleep=time.slee
         version = environ['RELEASE_DISPATCH_VERSION']
         sha = verify(read, environ['RELEASE_DISPATCH_REPOSITORY'], branch, version,
                      pull_request_only=pull_request_only, allow_first_release=allow_first_release,
-                     workspace=environ['GITHUB_WORKSPACE'], clock=clock, sleep=sleep)
+                     workspace=environ['GITHUB_WORKSPACE'], clock=time.monotonic,
+                     sleep=time.sleep)
         if output := environ.get('GITHUB_OUTPUT'):
             with open(output, 'a', encoding='utf-8') as handle:
                 handle.write(f'sha={sha}\n')

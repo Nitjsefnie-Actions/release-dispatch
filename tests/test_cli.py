@@ -1,8 +1,11 @@
 """The sub-actions' entry points: the branch guard, the env inputs, the step output and the
 failure surface, each driven through `main` with a replayed gh."""
+import signal
 import subprocess
 import sys
 from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
 
 import pytest
 
@@ -25,9 +28,36 @@ def environ(tmp_path, **values):
     return {key: value for key, value in base.items() if value is not None}
 
 
-def run_verify(gh, env):
-    clock = Clock()
-    return verify.main(env, read=gh, clock=clock.now, sleep=clock.sleep)
+def stalled(*_args):
+    raise AssertionError('verify slept for real: it did not wait on its time module')
+
+
+def run_verify(gh, env, clock=None):
+    """verify.main as production calls it, with only the module's `time` replaced (a global fake
+    would also drive subprocess's own timeout loop). Where the platform has interval timers, a
+    real wait is cut off after 10 s rather than hanging the suite."""
+    clock = clock or Clock()
+    timer = getattr(signal, 'setitimer', None)
+    if timer:
+        previous = signal.signal(signal.SIGALRM, stalled)
+        timer(signal.ITIMER_REAL, 10)
+    try:
+        with mock.patch.object(verify, 'time', SimpleNamespace(monotonic=clock.now,
+                                                               sleep=clock.sleep)):
+            return verify.main(env, read=gh)
+    finally:
+        if timer:
+            timer(signal.ITIMER_REAL, 0)
+            signal.signal(signal.SIGALRM, previous)
+
+
+def capped(gh, limit=400):
+    """`gh`, failing the test once it has answered `limit` reads, so a wait that never sleeps or
+    never sees time pass fails instead of looping forever."""
+    def read(argv):
+        assert len(gh.calls) < limit, 'the wait polled without its clock reaching a bound'
+        return gh(argv)
+    return read
 
 
 def publish_gh(tags=()):
@@ -154,3 +184,21 @@ def test_the_gh_seam_returns_stdout_and_propagates_a_failed_exit():
     with pytest.raises(subprocess.CalledProcessError) as raised:
         github.run([sys.executable, '-c', 'print("partial"); raise SystemExit(7)'])
     assert raised.value.returncode == 7
+
+
+def test_main_sleeps_and_reads_the_clock_through_the_time_module(tmp_path, capsys):
+    clock = Clock()
+    reads = verify_reads(HEAD)
+    checks = f'repos/{REPO}/commits/{HEAD}/check-runs?filter=all'
+    registered = reads[checks]
+    reads[checks] = lambda: registered if clock.elapsed() >= 40 else Pages(
+        [{'total_count': 0, 'check_runs': []}])
+    assert run_verify(capped(Gh(reads)), environ(tmp_path), clock) == 0, capsys.readouterr().err
+    assert clock.sleeps == [20, 20]
+    # A check that never registers is refused at the grace the module clock measures.
+    clock = Clock()
+    assert run_verify(capped(Gh(verify_reads(HEAD, ('lint', 'types', 'gate')))),
+                      environ(tmp_path), clock) == 1
+    assert clock.sleeps == [20] * 30
+    assert "registration grace: ['types']" in capsys.readouterr().err
+

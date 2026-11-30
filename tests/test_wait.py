@@ -1,7 +1,6 @@
 """verify's bounded wait for push evidence, on a fake clock that only sleeping advances."""
 import inspect
 import subprocess
-import time
 from functools import partial
 
 import pytest
@@ -35,11 +34,14 @@ def poll(runs, checks):
                CHECKS: lambda: evidence([], checks())[CHECKS]})
 
 
-def test_the_bounds_and_their_defaults_are_the_released_constants():
-    parameters = inspect.signature(verify.wait).parameters
+def test_the_bounds_are_the_released_constants_and_the_time_source_is_always_given():
     assert (verify.TIMEOUT, verify.GRACE, verify.INTERVAL) == (2700, 600, 20)
-    assert parameters['clock'].default is time.monotonic
-    assert parameters['sleep'].default is time.sleep
+    # main is the one place the real clock and sleep are chosen (pinned in test_cli).
+    for function in (verify.wait, verify.verify):
+        parameters = inspect.signature(function).parameters
+        assert (parameters['clock'].default, parameters['sleep'].default) == (
+            inspect.Parameter.empty, inspect.Parameter.empty)
+    assert set(inspect.signature(verify.main).parameters) == {'environ', 'read'}
 
 
 def test_each_poll_reads_runs_then_check_runs_paginated_without_cache():
@@ -202,3 +204,4 @@ def test_a_failed_read_or_malformed_json_refuses_without_sleeping(endpoint, faul
     assert refuses(partial(wait, read, clock), 'cannot read').startswith(
         f'cannot read {endpoint}: ')
     assert clock.sleeps == []
+
