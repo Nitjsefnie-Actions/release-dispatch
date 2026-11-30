@@ -80,17 +80,18 @@ context: the branch guard is inside the actions, so neither job has an `if:`.
 In this order, each failure refusing the release:
 
 1. The dispatch ref is `refs/heads/<default branch>`, before any read.
-2. The default branch's head, read once before every other read, is a 40-hex
+2. `allow-first-release` is `'true'` or `'false'`, also before any read.
+3. The default branch's head, read once before every other read, is a 40-hex
    commit and is the checked-out `HEAD` in `$GITHUB_WORKSPACE`. The workflow
    checks out the default branch; the action does not.
-3. The version is exactly `X.Y.Z` (no `v`, pre-release, build suffix or leading
+4. The version is exactly `X.Y.Z` (no `v`, pre-release, build suffix or leading
    zero) and is the patch, minor or major successor of the numerically highest
    `vX.Y.Z` tag. With no such tag, only `allow-first-release: 'true'` admits a
    release, and then only `1.0.0`.
-4. The required contexts come from the one active ruleset named
+5. The required contexts come from the one active ruleset named
    `require-ci-aggregate`. Contexts listed in `pull-request-only` are skipped,
    each named in the log; at least one other context must remain.
-5. Each remaining context has a successful check run on that commit from a
+6. Each remaining context has a successful check run on that commit from a
    `push` workflow run by an actor other than `dependabot[bot]`. Any completed
    qualifying check that did not succeed refuses at once. A context with no
    qualifying check after 600 seconds refuses, and the wait refuses at 2700
