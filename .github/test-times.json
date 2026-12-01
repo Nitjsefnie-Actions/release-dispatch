@@ -71,7 +71,8 @@
     },
     "macos-latest / Python 3.15": {
       "tests/test_actions.py": [
-        2.69
+        2.69,
+        1.11
       ],
       "tests/test_cli.py": [
         0.3
