@@ -44,14 +44,3 @@ updates:
     commit-message:
       prefix: build
       include: scope
-    groups:
-      # One version-update pull request for every requirements*.txt pin,
-      # and one for security updates: a group without `applies-to` covers
-      # version updates only.
-      pip:
-        patterns:
-          - "*"
-      pip-security:
-        applies-to: security-updates
-        patterns:
-          - "*"

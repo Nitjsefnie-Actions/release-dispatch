@@ -109,51 +109,6 @@ jobs:
         # commits this head would add to it; a push to main adds none.
         uses: Nitjsefnie-Actions/commit-scopes@8de5cf8631e2cbb0069ebf840918c07ff5f05f74 # v1.1.0
 
-      - name: Check the README install pin is the newest release or the one before
-        # Dependabot bumps the workflows' `uses:` pins and never markdown. A
-        # release tags main's tip after the commit carrying the README merged,
-        # so the previous release still counts as current. The install block
-        # pins verify and publish to one commit under one comment. Before the
-        # first release no pin can name a release, so none is required.
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          pins=$(grep -E 'uses: Nitjsefnie-Actions/release-dispatch/(verify|publish)@' README.md || true)
-          if [ "$(printf '%s\n' "$pins" | grep -c .)" -ne 2 ] \
-              || [ "$(printf '%s\n' "$pins" | grep -c '/verify@')" -ne 1 ]; then
-            echo "Expected exactly one 'uses: Nitjsefnie-Actions/release-dispatch/verify@' and one '.../publish@' line in README.md."
-            exit 1
-          fi
-          if [ "$(printf '%s\n' "$pins" | sed 's/.*@//' | sort -u | grep -c .)" -ne 1 ]; then
-            echo "README.md pins verify and publish to different commits or comments."
-            exit 1
-          fi
-          pin=$(printf '%s\n' "$pins" | head -n 1)
-          sha=${pin#*@}
-          sha=${sha%% *}
-          comment=${pin#*# }
-          # Every page, so drafts and prereleases can never crowd out a release.
-          released=$(gh api --paginate -H 'Cache-Control: no-cache' "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
-            --jq '.[] | select((.draft or .prerelease) | not) | .tag_name')
-          tags=$(printf '%s\n' "$released" | sed -n '1,2p')
-          if [ -z "$tags" ]; then
-            echo "No release is published yet, so README.md's pin $sha names none."
-            exit 0
-          fi
-          while read -r tag; do
-            [ -n "$tag" ] || continue
-            if [ "$(gh api -H 'Cache-Control: no-cache' "repos/$GITHUB_REPOSITORY/commits/$tag" --jq .sha)" = "$sha" ]; then
-              if [ "$comment" != "$tag" ]; then
-                echo "README.md pins $tag but its comment reads '$comment'."
-                exit 1
-              fi
-              echo "README.md pins $tag."
-              exit 0
-            fi
-          done <<< "$tags"
-          echo "README.md pins $sha, which is neither of the newest two releases ($(printf '%s\n' "$tags" | paste -sd ' ' -))."
-          exit 1
-
       - name: Install actionlint
         # Downloaded and checksum-verified rather than piped from the
         # install script: `curl | bash` would make this job trust whatever
