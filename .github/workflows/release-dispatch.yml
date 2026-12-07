@@ -33,7 +33,6 @@ jobs:
         uses: ./verify # zizmor: ignore[self-repository]
         with:
           version: ${{ inputs.version }}
-          allow-first-release: 'true'
 
   publish:
     needs: verify
