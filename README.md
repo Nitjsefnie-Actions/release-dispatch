@@ -94,8 +94,9 @@ In this order, each failure refusing the release:
 6. Each remaining context has a successful check run on that commit from a
    `push` workflow run by an actor other than `dependabot[bot]`. Any completed
    qualifying check that did not succeed refuses at once. A context with no
-   qualifying check after 600 seconds refuses, and the wait refuses at 2700
-   seconds. Between polls it sleeps 20 seconds, never past either bound.
+   qualifying check after 600 seconds refuses once every such push run on that
+   commit has completed, and the wait refuses at 2700 seconds. Between polls it
+   sleeps 20 seconds, never past either bound.
 
 GitHub evidence is a snapshot: the actions cannot lock the branch, the
 rulesets or other tag writers. If a later publish write fails, the annotated

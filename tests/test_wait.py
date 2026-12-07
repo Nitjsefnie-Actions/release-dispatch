@@ -56,16 +56,16 @@ def test_a_push_check_success_counts_even_when_its_workflow_run_failed():
     assert wait(gh).sleeps == []
 
 
-@pytest.mark.parametrize('run,check', (
+@pytest.mark.parametrize('run,check', (  # a run that does not qualify cannot hold the grace
     (None, check_run()),
-    (workflow_run(event='schedule'), check_run()),
-    (workflow_run(event='workflow_run'), check_run()),
-    (workflow_run(event='workflow_dispatch'), check_run()),
-    (workflow_run(event='pull_request'), check_run()),
-    (workflow_run(event='pull_request_target'), check_run()),
-    (workflow_run(event='issue_comment'), check_run()),
-    (workflow_run(actor='dependabot[bot]'), check_run()),
-    (workflow_run(sha='b' * 40), check_run()),
+    (workflow_run(event='schedule', status='in_progress'), check_run()),
+    (workflow_run(event='workflow_run', status='queued'), check_run()),
+    (workflow_run(event='workflow_dispatch', status='in_progress'), check_run()),
+    (workflow_run(event='pull_request', status='in_progress'), check_run()),
+    (workflow_run(event='pull_request_target', status='in_progress'), check_run()),
+    (workflow_run(event='issue_comment', status='in_progress'), check_run()),
+    (workflow_run(actor='dependabot[bot]', status='in_progress'), check_run()),
+    (workflow_run(sha='b' * 40, status='in_progress'), check_run()),
     (workflow_run(suite=2), check_run()),
     (workflow_run(), check_run(sha='b' * 40)),
     (workflow_run(), check_run(name='lint (extra)')),
@@ -135,19 +135,27 @@ def test_a_pending_check_waits_for_its_conclusion_until_the_deadline(flips, conc
     assert (outcome(gh, clock), clock.sleeps) == (refusal, [20] * polls)
 
 
-def test_a_check_registering_at_the_grace_bound_is_accepted():
-    clock = Clock()
-    gh = poll(lambda: [[workflow_run()]],
-              lambda: [[check_run()] if clock.elapsed() >= 600 else []])
-    assert wait(gh, clock).sleeps == [20] * 30
-
-
 def test_a_check_registering_during_the_grace_is_then_waited_on_to_the_deadline():
     clock = Clock()
     gh = poll(lambda: [[workflow_run()]], lambda: [[
         check_run(conclusion=None, status='queued')] if clock.elapsed() >= 20 else []])
     refuses(partial(wait, gh, clock), 'deadline')
     assert clock.sleeps == [20] * 135
+
+
+@pytest.mark.parametrize('status,completes,registers,refusal,polls', (
+    ('completed', 0, 600, None, 30),
+    *((status, 700, 700, None, 35)
+      for status in ('requested', 'queued', 'pending', 'waiting', 'in_progress')),
+    ('in_progress', 700, 2701, f"release on {SHA}: no qualifying check within the 600s "
+                               "registration grace: ['lint']", 35),
+    ('queued', 2701, 2701, DEADLINE + "['lint']", 135)))
+def test_a_push_run_still_running_holds_the_grace(status, completes, registers, refusal, polls):
+    clock = Clock()
+    gh = poll(lambda: [[workflow_run(suite=2), workflow_run(
+        status=status if clock.elapsed() < completes else 'completed')]],
+        lambda: [[check_run()] if clock.elapsed() >= registers else []])
+    assert (outcome(gh, clock), clock.sleeps) == (refusal, [20] * polls)
 
 
 def test_the_grace_and_deadline_bounds_cut_the_last_sleep_short():
