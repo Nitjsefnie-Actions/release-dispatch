@@ -55,9 +55,12 @@ def wait(read, repository, sha, required, *, clock, sleep, timeout=TIMEOUT, grac
     started = clock()
     while True:
         pages = github.get(read, f'repos/{repository}/actions/runs?head_sha={sha}', listing=True)
-        suites = {run['check_suite_id'] for page in pages for run in page['workflow_runs']
-                  if run['head_sha'] == sha and run['event'] == 'push'
-                  and run['actor']['login'] != 'dependabot[bot]'}
+        runs = [run for page in pages for run in page['workflow_runs']
+                if run['head_sha'] == sha and run['event'] == 'push'
+                and run['actor']['login'] != 'dependabot[bot]']
+        suites = {run['check_suite_id'] for run in runs}
+        # A run still going can yet create a missing context's check, so it holds the grace.
+        running = any(run['status'] != 'completed' for run in runs)
         pages = github.get(read, f'repos/{repository}/commits/{sha}/check-runs?filter=all',
                            listing=True)
         checks = [check for page in pages for check in page['check_runs']
@@ -77,11 +80,11 @@ def wait(read, repository, sha, required, *, clock, sleep, timeout=TIMEOUT, grac
         if required <= passed:
             return
         missing = required - {check['name'] for check in checks}
-        if missing and elapsed >= grace:
+        if missing and elapsed >= grace and not running:
             raise ReleaseError(f'release on {sha}: no qualifying check within the '
                                f'{grace:g}s registration grace: {sorted(missing)}')
         print(f'waiting for release checks on {sha}: {sorted(required - passed)}', flush=True)
-        bound = min(timeout, grace) if missing else timeout
+        bound = min(timeout, grace) if missing and elapsed < grace else timeout
         sleep(min(interval, bound - elapsed))
 
 

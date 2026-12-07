@@ -138,9 +138,10 @@ def ruleset(contexts=('lint', 'gate'), *, ruleset_id=7, enforcement='active') ->
                                            for name in contexts]}}]}
 
 
-def workflow_run(suite=1, event='push', actor='someone', sha=SHA, conclusion='failure'):
+def workflow_run(suite=1, event='push', actor='someone', sha=SHA, conclusion='failure',
+                 status='completed'):
     return {'check_suite_id': suite, 'event': event, 'actor': {'login': actor},
-            'head_sha': sha, 'status': 'completed', 'conclusion': conclusion}
+            'head_sha': sha, 'status': status, 'conclusion': conclusion}
 
 
 def check_run(name='lint', suite=1, conclusion: Optional[str] = 'success',
