@@ -20,7 +20,8 @@
       ],
       "tests/test_workflows.py": [
         12.09,
-        4.44
+        4.44,
+        1.32
       ]
     },
     "ubuntu-latest / Python 3.15": {
@@ -44,7 +45,8 @@
       "tests/test_workflows.py": [
         13.38,
         6.64,
-        4.65
+        4.65,
+        0.75
       ]
     },
     "macos-latest / Python 3.14": {
@@ -66,7 +68,8 @@
       ],
       "tests/test_workflows.py": [
         6.08,
-        2.97
+        2.97,
+        1.26
       ]
     },
     "macos-latest / Python 3.15": {
@@ -88,7 +91,8 @@
       ],
       "tests/test_workflows.py": [
         5.96,
-        8.25
+        8.25,
+        2.27
       ]
     },
     "windows-latest / Python 3.14": {
