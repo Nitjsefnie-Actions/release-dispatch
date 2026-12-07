@@ -112,12 +112,27 @@ def test_an_unrelated_failed_check_is_ignored():
     assert wait(gh).sleeps == []
 
 
-def test_a_pending_check_waits_for_its_own_success():
+DEADLINE = f'release on {SHA} reached the 2700s deadline; unsatisfied: '
+
+
+def outcome(gh, clock):
+    """The refusal `wait` raises, or None once it returns."""
+    try:
+        wait(gh, clock)
+    except ReleaseError as error:
+        return str(error)
+    return None
+
+
+@pytest.mark.parametrize('flips,conclusion,refusal,polls', (
+    (40, 'success', None, 2), (2680, 'success', None, 134), (2700, 'success', DEADLINE + '[]', 135),
+    (2700, 'failure', f'refusing release on {SHA}: lint: failure', 135)))
+def test_a_pending_check_waits_for_its_conclusion_until_the_deadline(flips, conclusion, refusal,
+                                                                     polls):
     clock = Clock()
-    gh = poll(lambda: [[workflow_run()]], lambda: [[
-        check_run(conclusion=None, status='in_progress') if clock.elapsed() < 40
-        else check_run()]])
-    assert wait(gh, clock).sleeps == [20, 20]
+    gh = poll(lambda: [[workflow_run()]], lambda: [[check_run(conclusion=conclusion) if (
+        clock.elapsed() >= flips) else check_run(conclusion=None, status='in_progress')]])
+    assert (outcome(gh, clock), clock.sleeps) == (refusal, [20] * polls)
 
 
 def test_a_check_registering_at_the_grace_bound_is_accepted():
@@ -133,32 +148,6 @@ def test_a_check_registering_during_the_grace_is_then_waited_on_to_the_deadline(
         check_run(conclusion=None, status='queued')] if clock.elapsed() >= 20 else []])
     refuses(partial(wait, gh, clock), 'deadline')
     assert clock.sleeps == [20] * 135
-
-
-def test_a_success_at_the_last_poll_before_the_deadline_is_accepted():
-    clock = Clock()
-    gh = poll(lambda: [[workflow_run()]], lambda: [[
-        check_run() if clock.elapsed() >= 2680 else check_run(conclusion=None,
-                                                              status='in_progress')]])
-    assert wait(gh, clock).sleeps == [20] * 134
-
-
-def test_a_poll_at_the_deadline_refuses_even_when_every_context_passed():
-    clock = Clock()
-    gh = poll(lambda: [[workflow_run()]], lambda: [[
-        check_run() if clock.elapsed() >= 2700 else check_run(conclusion=None,
-                                                              status='in_progress')]])
-    assert refuses(partial(wait, gh, clock), 'deadline') == (
-        f'release on {SHA} reached the 2700s deadline; unsatisfied: []')
-    assert clock.sleeps == [20] * 135
-
-
-def test_a_failure_seen_at_the_deadline_names_the_failure_not_the_deadline():
-    clock = Clock()
-    gh = poll(lambda: [[workflow_run()]], lambda: [[
-        check_run(conclusion='failure') if clock.elapsed() >= 2700
-        else check_run(conclusion=None, status='in_progress')]])
-    refuses(partial(wait, gh, clock), f'refusing release on {SHA}: lint: failure')
 
 
 def test_the_grace_and_deadline_bounds_cut_the_last_sleep_short():
