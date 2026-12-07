@@ -159,13 +159,14 @@ def test_a_push_run_still_running_holds_the_grace(status, completes, registers, 
 
 
 def test_the_grace_and_deadline_bounds_cut_the_last_sleep_short():
-    for checks, message, sleeps in (
-            ([], 'no qualifying check within the 35s registration grace', [20, 15]),
-            ([check_run(status='queued', conclusion=None)],
+    for status, checks, message, sleeps in (
+            ('completed', [], 'no qualifying check within the 35s registration grace', [20, 15]),
+            ('completed', [check_run(status='queued', conclusion=None)],
              f"release on {SHA} reached the 65s deadline; unsatisfied: ['lint']",
-             [20, 20, 20, 5])):
+             [20, 20, 20, 5]),
+            ('queued', [], "65s deadline; unsatisfied: ['lint']", [20, 15, 20, 10])):
         clock = Clock()
-        gh = Gh(evidence([[workflow_run()]], [checks]))
+        gh = Gh(evidence([[workflow_run(status=status)]], [checks]))
         refuses(partial(wait, gh, clock, timeout=65, grace=35), message)
         assert clock.sleeps == sleeps and clock.elapsed() == sum(sleeps)
 
