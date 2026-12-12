@@ -1,4 +1,4 @@
-"""verify's bounded wait for push evidence, on a fake clock that only sleeping advances."""
+"""verify's bounded wait, on a fake clock that only sleeping advances."""
 import inspect
 import subprocess
 from functools import partial
@@ -30,7 +30,6 @@ def refuses(operation, message):
 
 
 def poll(runs, checks):
-    """A double answering each poll from `runs()` and `checks()`, the pages at that moment."""
     return Gh({RUNS: lambda: evidence(runs(), [])[RUNS],
                CHECKS: lambda: evidence([], checks())[CHECKS]})
 
@@ -116,7 +115,6 @@ DEADLINE = f'release on {SHA} reached the 2700s deadline; unsatisfied: '
 
 
 def outcome(gh, clock):
-    """The refusal `wait` raises, or None once it returns."""
     try:
         wait(gh, clock)
     except ReleaseError as error:

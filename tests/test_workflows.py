@@ -1,5 +1,4 @@
-"""The actionlint job's steps, run as the runner runs them: the conflict-marker scan, actionlint
-over every workflow and both sub-actions, and zizmor."""
+"""The actionlint job's steps (marker scan, actionlint, zizmor), run as the runner runs them."""
 import json
 import os
 import re
@@ -28,8 +27,7 @@ def _run(name):
 
 
 def run_step(name, cwd, tools=None, **env):
-    """Step `name`'s shipped `run:` text under bash -eo pipefail, as the runner runs it, in
-    `cwd`, with `tools` (file name -> Python source) as executables ahead of PATH."""
+    # `tools` maps a file name to Python source, installed as an executable ahead of PATH.
     if sys.platform == 'win32':
         pytest.skip('the job runs on ubuntu-latest; Windows has no POSIX shell stub to drive it')
     bin_dir = cwd.parent / 'bin'
@@ -47,9 +45,8 @@ def run_step(name, cwd, tools=None, **env):
 
 
 def _published(event):
-    """Check names (a job's `name:`, else its id) the workflows `event` runs publish. A push
-    counts only on main; a path-filtered trigger, which no required context can have, counts for
-    neither."""
+    # A push counts only on main; a path-filtered trigger counts for neither, as no required
+    # context can have one.
     names = set()
     for path in sorted((ROOT / '.github/workflows').glob('*.yml')):
         workflow = yaml.load(path.read_text(encoding='utf-8'), Loader=yaml.BaseLoader)

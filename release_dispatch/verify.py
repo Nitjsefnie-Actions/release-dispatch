@@ -1,8 +1,4 @@
-"""verify: pin the default branch's head, check the version, and wait for that commit's
-required push checks.
-
-GitHub evidence is a snapshot: this cannot lock the branch, the rulesets or other tag writers.
-"""
+"""Pin the branch head and await its push checks; GitHub evidence is a snapshot, not a lock."""
 import os
 import re
 import subprocess
@@ -15,7 +11,6 @@ RULESET = 'require-ci-aggregate'
 
 
 def validate_version(read, repository, version, *, allow_first_release):
-    """Require a patch, minor or major successor of the latest vX.Y.Z tag."""
     proposed = rules.version_tuple(version)
     versions = [rules.version_tuple(tag[1:]) for tag in github.tag_names(read, repository)
                 if re.fullmatch('v' + rules.VERSION, tag)]
@@ -33,7 +28,6 @@ def validate_version(read, repository, version, *, allow_first_release):
 
 
 def required_contexts(read, repository):
-    """The contexts of the one active require-ci-aggregate ruleset, refusing an unusable set."""
     pages = github.get(read, f'repos/{repository}/rulesets', listing=True)
     matching = [entry for page in pages for entry in page if entry['name'] == RULESET]
     if len(matching) != 1 or matching[0]['enforcement'] != 'active':
@@ -51,7 +45,6 @@ def required_contexts(read, repository):
 
 def wait(read, repository, sha, required, *, clock, sleep, timeout=TIMEOUT, grace=GRACE,
          interval=INTERVAL):
-    """Wait, bounded, for each required context's own successful check on a push of `sha`."""
     started = clock()
     while True:
         pages = github.get(read, f'repos/{repository}/actions/runs?head_sha={sha}', listing=True)
@@ -99,7 +92,6 @@ def checkout_head(workspace, version):
 
 def verify(read, repository, branch, version, *, pull_request_only, allow_first_release,
            workspace, clock, sleep):
-    """The verified SHA: the branch head, checked out, a successor version, its checks passed."""
     sha = rules.commit_sha(github.get(read, f'repos/{repository}/branches/{branch}')
                            ['commit']['sha'])
     head = checkout_head(workspace, version)

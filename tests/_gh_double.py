@@ -1,8 +1,4 @@
-"""A replayed `gh api` for tests: it answers only the endpoints a test names, records each call
-as the operation gh would perform, and fails on any argv it does not model.
-
-The response fixtures carry the field names of GitHub's real answers (branch, tags, rulesets,
-workflow runs and check runs), trimmed to the fields the action reads."""
+"""A replayed `gh api` that fails on any argv or endpoint a test does not name."""
 import json
 import os
 import sys
@@ -36,7 +32,6 @@ def _typed(text: str) -> Any:
 
 
 def parse(argv: List[str]) -> Call:
-    """The request a `gh api` argv makes, accepting each documented spelling of a flag."""
     if list(argv[:2]) != ['gh', 'api']:
         raise AssertionError(f'unmodelled command {argv}')
     method, endpoint, headers, fields, switches = None, None, [], {}, set()
@@ -76,12 +71,10 @@ Writer = Callable[[Call], Answer]
 
 
 class Gh:
-    """Replay `reads` (endpoint -> body, Pages or a callable giving one) and `writes` (endpoint ->
-    body or a callable of the Call, which may raise as a refused write does)."""
-
     def __init__(self, reads: Optional[Dict[str, Any]] = None,
                  writes: Optional[Dict[str, Any]] = None) -> None:
         self.reads = reads or {}
+        # A write callable may raise, as a refused write does.
         self.writes = writes or {}
         self.calls: List[Call] = []
         self.argvs: List[List[str]] = []
@@ -115,8 +108,6 @@ class Gh:
 
 
 def stub(spec_path: str, log_path: str) -> None:
-    """Entry point of the executable `gh` stub: replay the JSON spec, log each argv and GH_TOKEN,
-    and exit 1 naming an unmodelled call."""
     spec = json.loads(Path(spec_path).read_text(encoding='utf-8'))
     reads = {endpoint: Pages(entry['pages']) if 'pages' in entry else entry['value']
              for endpoint, entry in spec['reads'].items()}
@@ -151,7 +142,6 @@ def check_run(name='lint', suite=1, conclusion: Optional[str] = 'success',
 
 
 def evidence(runs, checks, sha=SHA) -> Dict[str, Any]:
-    """The two poll reads for `sha`, each given as its pages."""
     return {f'repos/{REPO}/actions/runs?head_sha={sha}': Pages(
                 {'total_count': len(page), 'workflow_runs': page} for page in runs),
             f'repos/{REPO}/commits/{sha}/check-runs?filter=all': Pages(
@@ -159,7 +149,6 @@ def evidence(runs, checks, sha=SHA) -> Dict[str, Any]:
 
 
 def verify_reads(sha, contexts=('lint', 'gate'), tags=('v2.10.0',), branch='main'):
-    """Every read a passing `verify` of 2.10.1 makes, the check `lint` succeeding on `sha`."""
     reads = evidence([[workflow_run(sha=sha)]], [[check_run(sha=sha)]], sha)
     reads.update({
         f'repos/{REPO}/branches/{branch}': {'name': branch, 'commit': {'sha': sha}},

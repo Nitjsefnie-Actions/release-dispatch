@@ -1,4 +1,4 @@
-"""verify's version rule, required contexts and head pinning, replayed against named answers."""
+"""verify's version rule, required contexts and head pinning."""
 import subprocess
 from functools import partial
 from typing import AbstractSet

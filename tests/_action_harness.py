@@ -1,13 +1,4 @@
-"""Run a composite action's shipped `run:` steps as the runner does: bash from the workspace,
-`${{ inputs.* }}`, `${{ github.* }}` and step outputs rendered into each step's `env:`, a
-PATH holding only python3, git and a replayed `gh`, and a `json` module that fails on import
-both on PYTHONPATH and beside the step's script, so a step must run Python isolated (-I): -E
-ignores PYTHONPATH but still searches the script's directory. The action's directory and the
-package are copies under a scratch root, so the plant never touches the checkout.
-
-The steps run only on the POSIX runners the actions are installed on (ubuntu-latest), so
-Windows skips. It models only the shapes this repository's action files use and raises
-AssertionError on anything else."""
+"""Run a composite action's `run:` steps with a replayed `gh`; unmodelled shapes fail."""
 import json
 import re
 import shutil
@@ -72,6 +63,8 @@ def _tools(bin_dir: Path, spec: Dict[str, Any], log: Path) -> None:
     for name in ('python3', 'gh'):
         (bin_dir / name).chmod(0o755)
     (bin_dir / 'git').symlink_to(str(shutil.which('git')))
+    # A `json` module that fails on import: a step must run Python isolated (-I), since -E
+    # ignores PYTHONPATH but still searches the script's directory.
     shadow = bin_dir.parent / 'shadow'
     shadow.mkdir()
     (shadow / 'json.py').write_text("raise ImportError('PYTHONPATH reached the step')\n",
@@ -80,8 +73,6 @@ def _tools(bin_dir: Path, spec: Dict[str, Any], log: Path) -> None:
 
 def run_action(action: str, inputs: Dict[str, str], github: Dict[str, str],
                gh: Dict[str, Any], workspace: Path) -> Outcome:
-    """Run `<action>/action.yml` with `inputs` (the rest take their defaults), the `github`
-    context values its expressions name, and `gh` the stub's {'reads': ..., 'writes': ...}."""
     if sys.platform == 'win32':
         pytest.skip('the actions run on ubuntu-latest; Windows has no POSIX python3 or gh stub')
     spec = load(ROOT / action / 'action.yml')
@@ -100,6 +91,7 @@ def run_action(action: str, inputs: Dict[str, str], github: Dict[str, str],
         bin_dir, log = Path(scratch, 'bin'), Path(scratch, 'gh.log')
         bin_dir.mkdir()
         log.write_text('', encoding='utf-8')
+        # Copies under a scratch root, so the planted json.py never touches the checkout.
         action_path = Path(scratch, 'actions', action)
         for name, target in ((action, action_path),
                              ('release_dispatch', action_path.parent / 'release_dispatch')):

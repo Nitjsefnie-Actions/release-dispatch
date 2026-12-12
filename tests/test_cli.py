@@ -1,5 +1,4 @@
-"""The sub-actions' entry points: the branch guard, the env inputs, the step output and the
-failure surface, each driven through `main` with a replayed gh."""
+"""The sub-actions' entry points, driven through `main` with a replayed gh."""
 import signal
 import subprocess
 import sys
@@ -33,9 +32,8 @@ def stalled(*_args):
 
 
 def run_verify(gh, env, clock=None):
-    """verify.main as production calls it, with only the module's `time` replaced (a global fake
-    would also drive subprocess's own timeout loop). Where the platform has interval timers, a
-    real wait is cut off after 10 s rather than hanging the suite."""
+    # Only the module's `time` is replaced: a global fake would also drive subprocess's own
+    # timeout loop. A real wait is cut off after 10 s where interval timers exist.
     clock = clock or Clock()
     timer = getattr(signal, 'setitimer', None)
     if timer is not None:
@@ -52,8 +50,7 @@ def run_verify(gh, env, clock=None):
 
 
 def capped(gh, limit=400):
-    """`gh`, failing the test once it has answered `limit` reads, so a wait that never sleeps or
-    never sees time pass fails instead of looping forever."""
+    # A wait that never sees time pass fails at `limit` reads instead of looping forever.
     def read(argv):
         assert len(gh.calls) < limit, 'the wait polled without its clock reaching a bound'
         return gh(argv)
