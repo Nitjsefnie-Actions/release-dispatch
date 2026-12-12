@@ -19,14 +19,11 @@ updates:
       # .github/workflows/codeql.yml and must stay on one revision (`analyze`
       # fails when its revision differs from `init`'s), so a bump that
       # arrives as one pull request per `uses:` line can never go green.
-      # SARIF upload sits in .github/workflows/scorecard.yml, a separate
-      # workflow, and rides along without sharing that requirement.
       github-actions:
         patterns:
           - "*"
-      # A group without `applies-to` covers version updates only; without
-      # this group a security bump would arrive outside the version group,
-      # one pull request per `uses:` line, leaving `init` and `analyze` on
+      # A group without `applies-to` covers version updates only; this
+      # one keeps a security bump from leaving `init` and `analyze` on
       # different revisions inside .github/workflows/codeql.yml.
       github-actions-security:
         applies-to: security-updates
@@ -44,13 +41,8 @@ updates:
     commit-message:
       prefix: build
       include: scope
-    # A bump a pinned parent's bound refuses fails every job that installs
-    # requirements-lint.txt. astroid moves with pylint (astroid<=4.4),
-    # never alone, so it skips every version update; mccabe (<0.8) skips
-    # minor and major, isort (<10) major, as read from the pinned pylint's
-    # metadata.
-    # `update-types` binds version updates only: a security update still
-    # proposes its fix. After a pylint bump, re-derive this list.
+    # A bump the pinned pylint's bounds refuse (astroid<=4.4, mccabe<0.8, isort<10) fails every job that installs requirements-lint.txt.
+    # `update-types` binds version updates only: security updates still propose their fix. Re-derive after a pylint bump.
     ignore:
       - dependency-name: astroid
         update-types: ["version-update:semver-patch", "version-update:semver-minor", "version-update:semver-major"]
