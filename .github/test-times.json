@@ -92,7 +92,8 @@
       "tests/test_workflows.py": [
         5.96,
         8.25,
-        2.27
+        2.27,
+        0.77
       ]
     },
     "windows-latest / Python 3.14": {
