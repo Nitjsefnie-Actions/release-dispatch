@@ -6,14 +6,15 @@ import subprocess
 import yaml
 
 from _action_harness import ROOT, load, run_action
-from _gh_double import (REPO, SHA, Pages, check_run, evidence, verify_reads,
-                        workflow_run)
+from _gh_double import REPO, SHA, Pages, check_run, evidence, verify_reads, workflow_run
 
 HEAD = subprocess.run(['git', 'rev-parse', 'HEAD'], check=True, capture_output=True, text=True,
                       cwd=ROOT).stdout.strip()
 GITHUB = {'ref': 'refs/heads/main', 'event.repository.default_branch': 'main',
           'repository': REPO, 'token': 'job-token'}
 TAG_OBJECT = {'sha': 'c' * 40, 'tag': 'v2.10.1', 'object': {'type': 'commit', 'sha': SHA}}
+WRITES = {f'repos/{REPO}/git/tags': TAG_OBJECT, f'repos/{REPO}/git/refs': {},
+          f'repos/{REPO}/releases': {}}
 
 
 def passing(contexts=('lint', 'gate'), tags=('v2.10.0',)):
@@ -89,20 +90,16 @@ def test_each_action_takes_the_default_branch_from_the_event():
     outcome = run_action('verify', {'version': '2.10.1'}, github, stub(reads), ROOT)
     assert (outcome.returncode, outcome.outputs) == (0, {'sha': HEAD}), outcome.stderr
     assert endpoints(outcome)[0] == f'repos/{REPO}/branches/trunk'
-    writes = {f'repos/{REPO}/git/tags': TAG_OBJECT, f'repos/{REPO}/git/refs': {},
-              f'repos/{REPO}/releases': {}}
     outcome = run_action('publish', {'version': '2.10.1', 'sha': SHA}, github,
-                         stub({f'repos/{REPO}/tags': Pages([[]])}, writes), ROOT)
+                         stub({f'repos/{REPO}/tags': Pages([[]])}, WRITES), ROOT)
     assert outcome.returncode == 0, outcome.stderr
 
 
 def test_publish_runs_from_its_step_with_its_inputs():
-    writes = {f'repos/{REPO}/git/tags': TAG_OBJECT, f'repos/{REPO}/git/refs': {},
-              f'repos/{REPO}/releases': {}}
     outcome = run_action('publish', {'version': '2.10.1', 'sha': SHA, 'github-token': 'given'},
-                         GITHUB, stub({f'repos/{REPO}/tags': Pages([[]])}, writes), ROOT)
+                         GITHUB, stub({f'repos/{REPO}/tags': Pages([[]])}, WRITES), ROOT)
     assert (outcome.returncode, outcome.stderr, outcome.outputs) == (0, '', {})
-    assert endpoints(outcome) == [f'repos/{REPO}/tags', *writes]
+    assert endpoints(outcome) == [f'repos/{REPO}/tags', *WRITES]
     assert f'object={SHA}' in outcome.gh[1]['argv']
     assert {call['token'] for call in outcome.gh} == {'given'}
 
@@ -152,11 +149,9 @@ def test_the_self_release_workflow_is_the_install_block_on_its_own_code():
     for name in ('verify', 'publish'):
         assert {key: value for key, value in workflow['jobs'][name].items() if key != 'steps'} == {
             key: value for key, value in block['jobs'][name].items() if key != 'steps'}
-    verify_steps, publish_steps = workflow['jobs']['verify']['steps'], workflow['jobs']['publish'][
-        'steps']
-    assert [step['uses'].split('@')[0] for step in verify_steps] == ['actions/checkout',
-                                                                     './verify']
+    verify_steps, publish_steps = (workflow['jobs'][job]['steps'] for job in ('verify', 'publish'))
+    assert [step['uses'].split('@')[0] for step in verify_steps] == ['actions/checkout', './verify']
     assert (set(verify_steps[1]), verify_steps[1]['id']) == ({'id', 'uses', 'with'}, 'verify')
-    assert [step['uses'].split('@')[0] for step in publish_steps] == ['actions/checkout',
-                                                                      './publish']
+    assert [step['uses'].split('@')[0] for step in publish_steps] == [
+        'actions/checkout', './publish']
     assert set(publish_steps[1]) == {'uses', 'with'}

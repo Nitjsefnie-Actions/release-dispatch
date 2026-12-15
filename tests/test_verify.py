@@ -98,21 +98,18 @@ def test_required_contexts_come_from_the_named_ruleset_on_a_later_page():
         (f'repos/{REPO}/rulesets', True), (f'repos/{REPO}/rulesets/7', False)]
 
 
+ONE = 'cannot read one active require-ci-aggregate ruleset'
+UNUSABLE = 'require-ci-aggregate has no usable required contexts'
+
+
 @pytest.mark.parametrize('rows,detail,message', (
-    ([], ruleset(), 'cannot read one active require-ci-aggregate ruleset'),
-    ([LISTED, {**LISTED, 'id': 8}], ruleset(), 'cannot read one active require-ci-aggregate '
-                                               'ruleset'),
-    ([{**LISTED, 'enforcement': 'evaluate'}], ruleset(), 'cannot read one active '
-                                                         'require-ci-aggregate ruleset'),
-    ([{**LISTED, 'name': 'require-ci-aggregate-old'}], ruleset(),
-     'cannot read one active require-ci-aggregate ruleset'),
+    ([], ruleset(), ONE), ([LISTED, {**LISTED, 'id': 8}], ruleset(), ONE),
+    ([{**LISTED, 'enforcement': 'evaluate'}], ruleset(), ONE),
+    ([{**LISTED, 'name': 'require-ci-aggregate-old'}], ruleset(), ONE),
     ([LISTED], ruleset(enforcement='disabled'), 'require-ci-aggregate is not active'),
-    ([LISTED], ruleset(()), 'require-ci-aggregate has no usable required contexts'),
-    ([LISTED], {**ruleset(), 'rules': []}, 'require-ci-aggregate has no usable required contexts'),
-    ([LISTED], {**ruleset(), 'rules': [{'type': 'deletion'}]},
-     'require-ci-aggregate has no usable required contexts'),
-    ([LISTED], ruleset(('lint', '')), 'require-ci-aggregate has no usable required contexts'),
-    ([LISTED], ruleset(('lint', ' ')), 'require-ci-aggregate has no usable required contexts'),
+    ([LISTED], ruleset(()), UNUSABLE), ([LISTED], {**ruleset(), 'rules': []}, UNUSABLE),
+    ([LISTED], {**ruleset(), 'rules': [{'type': 'deletion'}]}, UNUSABLE),
+    ([LISTED], ruleset(('lint', '')), UNUSABLE), ([LISTED], ruleset(('lint', ' ')), UNUSABLE),
 ))
 def test_each_unusable_ruleset_refuses_with_its_own_message(rows, detail, message):
     assert refuses(partial(verify.required_contexts, rulesets(rows, detail), REPO),
@@ -136,9 +133,6 @@ def run_verify(gh, version='2.10.1', *, branch='main',
 def test_verify_pins_the_branch_in_its_first_and_only_branch_read_and_returns_that_sha():
     gh = Gh(verify_reads(ROOT_HEAD))
     assert run_verify(gh) == ROOT_HEAD
-    assert gh.endpoints()[0] == f'repos/{REPO}/branches/main'
-    assert [endpoint for endpoint in gh.endpoints() if '/branches/' in endpoint] == [
-        f'repos/{REPO}/branches/main']
     assert gh.endpoints() == [f'repos/{REPO}/branches/main', f'repos/{REPO}/tags',
                               f'repos/{REPO}/rulesets', f'repos/{REPO}/rulesets/7',
                               f'repos/{REPO}/actions/runs?head_sha={ROOT_HEAD}',
@@ -180,16 +174,12 @@ def test_an_unresolvable_checkout_refuses(tmp_path, monkeypatch):
     assert gh.endpoints() == [f'repos/{REPO}/branches/main']
 
 
-def test_verify_checks_the_version_shape_after_the_head_and_before_the_tags_read():
+@pytest.mark.parametrize('version,message,reads', (
+    ('v2.10.1', "refusing version 'v2.10.1'", 1), ('2.10.2', 'expected a successor of v2.10.0', 2)))
+def test_verify_checks_the_version_after_the_head_and_before_the_rulesets(version, message, reads):
     gh = Gh(verify_reads(ROOT_HEAD))
-    refuses(partial(run_verify, gh, 'v2.10.1'), "refusing version 'v2.10.1'")
-    assert gh.endpoints() == [f'repos/{REPO}/branches/main']
-
-
-def test_verify_refuses_a_non_successor_before_reading_the_rulesets():
-    gh = Gh(verify_reads(ROOT_HEAD))
-    refuses(partial(run_verify, gh, '2.10.2'), 'expected a successor of v2.10.0')
-    assert gh.endpoints() == [f'repos/{REPO}/branches/main', f'repos/{REPO}/tags']
+    refuses(partial(run_verify, gh, version), message)
+    assert gh.endpoints() == [f'repos/{REPO}/branches/main', f'repos/{REPO}/tags'][:reads]
 
 
 def test_verify_passes_allow_first_release_to_the_version_rule():

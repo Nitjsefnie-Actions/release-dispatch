@@ -7,13 +7,14 @@ from typing import AbstractSet
 import pytest
 
 from _clock import Clock
-from _gh_double import REPO, SHA, Gh, check_run, evidence, parse, workflow_run
+from _gh_double import REPO, SHA, Gh, Pages, check_run, evidence, parse, workflow_run
 from release_dispatch import ReleaseError, verify
 
 NON_SUCCESS = ('failure', 'cancelled', 'skipped', 'neutral', 'timed_out', 'action_required',
                'stale', 'startup_failure', None)
 RUNS = f'repos/{REPO}/actions/runs?head_sha={SHA}'
 CHECKS = f'repos/{REPO}/commits/{SHA}/check-runs?filter=all'
+JOBS = f'repos/{REPO}/actions/runs/101/jobs?filter=latest'
 
 
 def wait(gh, clock=None, required: AbstractSet[str] = frozenset({'lint'}), **bounds):
@@ -44,17 +45,6 @@ def test_the_bounds_are_the_released_constants_and_the_time_source_is_always_giv
     assert set(inspect.signature(verify.main).parameters) == {'environ', 'read'}
 
 
-def test_each_poll_reads_runs_then_check_runs_paginated_without_cache():
-    gh = Gh(evidence([[workflow_run()]], [[check_run()]]))
-    assert wait(gh).sleeps == []
-    assert [(call.endpoint, call.listing) for call in gh.calls] == [(RUNS, True), (CHECKS, True)]
-
-
-def test_a_push_check_success_counts_even_when_its_workflow_run_failed():
-    gh = Gh(evidence([[workflow_run(conclusion='failure')]], [[check_run()]]))
-    assert wait(gh).sleeps == []
-
-
 @pytest.mark.parametrize('run,check', (  # a run that does not qualify cannot hold the grace
     (None, check_run()),
     (workflow_run(event='schedule', status='in_progress'), check_run()),
@@ -83,9 +73,10 @@ def test_evidence_from_another_event_actor_sha_or_suite_never_satisfies(run, che
     (workflow_run(sha='b' * 40), check_run(conclusion='failure')),
     (workflow_run(), check_run(conclusion='failure', sha='b' * 40)),
     (workflow_run(suite=3), check_run(conclusion='failure')),
+    (workflow_run(), check_run('informational', conclusion='failure')),
 ))
 def test_a_non_qualifying_failure_does_not_fail_a_push_success(run, check):
-    # The push suite is on a later page than the decoy, as GitHub may order them.
+    # The push suite (its workflow run failed) is on a later page, as GitHub may order it.
     gh = Gh(evidence([[run], [workflow_run(suite=2)]], [[check], [check_run(suite=2)]]))
     assert wait(gh).sleeps == []
 
@@ -100,15 +91,38 @@ def test_each_completed_non_success_refuses_at_once_beside_a_success(conclusion)
     assert clock.sleeps == []
 
 
-def test_every_required_context_must_register():
-    gh = Gh(evidence([[workflow_run()]], [[check_run()]]))
-    refuses(partial(wait, gh, required={'lint', 'types'}), "registration grace: ['types']")
+def rerun(checks, latest):
+    # Suite 1's run is on attempt 2 and its latest jobs come over two pages; suite 2's is on 1.
+    return {**evidence([[workflow_run(attempt=2), workflow_run(suite=2)]], [checks]),
+            JOBS: Pages([{'jobs': [{'id': i} for i in latest[:1]]},
+                         {'jobs': [{'id': i} for i in latest[1:]]}])}
 
 
-def test_an_unrelated_failed_check_is_ignored():
-    gh = Gh(evidence([[workflow_run()]], [[check_run(), check_run('informational',
-                                                                  conclusion='failure')]]))
-    assert wait(gh).sleeps == []
+@pytest.mark.parametrize('checks,latest,refusal', (
+    *(([check_run(conclusion=conclusion), check_run(check_id=2)], (2,), None)
+      for conclusion in NON_SUCCESS),
+    # A job sharing the context's name still counts in the latest attempt, as does another suite.
+    ([check_run(conclusion='cancelled'), check_run(check_id=2, conclusion='failure'),
+      check_run(check_id=3)], (2, 3), 'failure'),
+    ([check_run(conclusion='cancelled'), check_run(check_id=2),
+      check_run(suite=2, check_id=3, conclusion='failure')], (2,), 'failure')))
+def test_a_re_run_is_judged_by_its_latest_attempt_alone(checks, latest, refusal):
+    gh, clock = Gh(rerun(checks, latest)), Clock()
+    assert (outcome(gh, clock), clock.sleeps) == (
+        refusal and f'refusing release on {SHA}: lint: {refusal}', [])
+    assert [(call.endpoint, call.listing) for call in gh.calls] == [
+        (RUNS, True), (JOBS, True), (CHECKS, True)]
+
+
+@pytest.mark.parametrize('conclusion', ('success', 'failure'))
+def test_a_latest_attempt_still_running_is_waited_on_beside_an_earlier_success(conclusion):
+    clock = Clock()
+    gh = poll(lambda: [[workflow_run(attempt=2, status='in_progress')]], lambda: [[
+        check_run(), check_run(check_id=2, conclusion=conclusion) if clock.elapsed() >= 40
+        else check_run(check_id=2, conclusion=None, status='in_progress')]])
+    gh.reads[JOBS] = Pages([{'jobs': [{'id': 2}]}])
+    assert (outcome(gh, clock), clock.sleeps) == (
+        None if conclusion == 'success' else f'refusing release on {SHA}: lint: failure', [20] * 2)
 
 
 DEADLINE = f'release on {SHA} reached the 2700s deadline; unsatisfied: '
@@ -185,11 +199,11 @@ def test_waiting_names_the_unsatisfied_contexts(capsys):
     assert capsys.readouterr().out == f"waiting for release checks on {SHA}: ['types']\n"
 
 
-@pytest.mark.parametrize('endpoint', (RUNS, CHECKS))
+@pytest.mark.parametrize('endpoint', (RUNS, JOBS, CHECKS))
 @pytest.mark.parametrize('fault', ('not JSON', '', OSError('network read refused'),
                                    subprocess.CalledProcessError(1, ['gh'], stderr='HTTP 502')))
 def test_a_failed_read_or_malformed_json_refuses_without_sleeping(endpoint, fault):
-    gh = Gh(evidence([[workflow_run()]], [[check_run(conclusion=None, status='queued')]]))
+    gh = Gh(rerun([check_run(conclusion=None, status='queued')], (1,)))
 
     def read(argv):
         if parse(argv).endpoint != endpoint:
