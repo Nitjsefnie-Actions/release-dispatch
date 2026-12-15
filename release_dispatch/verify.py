@@ -43,6 +43,16 @@ def required_contexts(read, repository):
     return contexts
 
 
+def latest_attempt(read, repository, run):
+    """A re-run's latest-attempt check run ids, which supersede its earlier attempts; None on 1."""
+    if run['run_attempt'] == 1:
+        return None
+    # An Actions job id is its check run id.
+    pages = github.get(read, f'repos/{repository}/actions/runs/{run["id"]}/jobs?filter=latest',
+                       listing=True)
+    return {job['id'] for page in pages for job in page['jobs']}
+
+
 def wait(read, repository, sha, required, *, clock, sleep, timeout=TIMEOUT, grace=GRACE,
          interval=INTERVAL):
     started = clock()
@@ -51,14 +61,16 @@ def wait(read, repository, sha, required, *, clock, sleep, timeout=TIMEOUT, grac
         runs = [run for page in pages for run in page['workflow_runs']
                 if run['head_sha'] == sha and run['event'] == 'push'
                 and run['actor']['login'] != 'dependabot[bot]']
-        suites = {run['check_suite_id'] for run in runs}
+        latest = {run['check_suite_id']: latest_attempt(read, repository, run) for run in runs}
         # A run still going can yet create a missing context's check, so it holds the grace.
         running = any(run['status'] != 'completed' for run in runs)
         pages = github.get(read, f'repos/{repository}/commits/{sha}/check-runs?filter=all',
                            listing=True)
         checks = [check for page in pages for check in page['check_runs']
                   if check['name'] in required and check['head_sha'] == sha
-                  and check['check_suite']['id'] in suites]
+                  and check['check_suite']['id'] in latest
+                  and (latest[check['check_suite']['id']] is None
+                       or check['id'] in latest[check['check_suite']['id']])]
         passed = set()
         for check in checks:
             if check['status'] == 'completed':

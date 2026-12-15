@@ -130,14 +130,15 @@ def ruleset(contexts=('lint', 'gate'), *, ruleset_id=7, enforcement='active') ->
 
 
 def workflow_run(suite=1, event='push', actor='someone', sha=SHA, conclusion='failure',
-                 status='completed'):
-    return {'check_suite_id': suite, 'event': event, 'actor': {'login': actor}, 'head_sha': sha,
-            'status': status, 'conclusion': conclusion if status == 'completed' else None}
+                 status='completed', attempt=1):
+    return {'id': 100 + suite, 'run_attempt': attempt, 'check_suite_id': suite, 'event': event,
+            'actor': {'login': actor}, 'head_sha': sha, 'status': status,
+            'conclusion': conclusion if status == 'completed' else None}
 
 
 def check_run(name='lint', suite=1, conclusion: Optional[str] = 'success',
-              status='completed', sha=SHA) -> Dict[str, Any]:
-    return {'name': name, 'check_suite': {'id': suite}, 'conclusion': conclusion,
+              status='completed', sha=SHA, check_id=1) -> Dict[str, Any]:
+    return {'id': check_id, 'name': name, 'check_suite': {'id': suite}, 'conclusion': conclusion,
             'status': status, 'head_sha': sha}
 
 

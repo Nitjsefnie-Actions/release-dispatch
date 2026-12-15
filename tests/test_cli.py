@@ -131,9 +131,8 @@ def test_verify_writes_the_output_only_after_every_check_passed(tmp_path, capsys
     assert capsys.readouterr().out.splitlines()[-1] == f'verified release 2.10.1 on {HEAD}'
     written = output.read_bytes()
     # Refused at the last check: a completed qualifying failure in the wait.
-    failing = verify_reads(HEAD)
-    failed = check_run(sha=HEAD, conclusion='failure')
-    failing.update(evidence([[workflow_run(sha=HEAD)]], [[failed]], HEAD))
+    failing = {**verify_reads(HEAD), **evidence([[workflow_run(sha=HEAD)]], [[check_run(
+        sha=HEAD, conclusion='failure')]], HEAD)}
     assert run_verify(Gh(failing), env) == 1
     assert capsys.readouterr().err == surface('verify',
                                               f'refusing release on {HEAD}: lint: failure')
