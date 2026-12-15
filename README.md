@@ -92,8 +92,9 @@ In this order, each failure refusing the release:
    `require-ci-aggregate`. Contexts listed in `pull-request-only` are skipped,
    each named in the log; at least one other context must remain.
 6. Each remaining context has a successful check run on that commit from a
-   `push` workflow run by an actor other than `dependabot[bot]`. Any completed
-   qualifying check that did not succeed refuses at once. A context with no
+   `push` workflow run by an actor other than `dependabot[bot]`. Of a re-run
+   workflow run only its latest attempt counts, and any completed qualifying
+   check in it that did not succeed refuses at once. A context with no
    qualifying check after 600 seconds refuses once every such push run on that
    commit has completed, and the wait refuses at 2700 seconds. Between polls it
    sleeps 20 seconds, never past either bound.
