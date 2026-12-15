@@ -61,7 +61,8 @@
         0.01
       ],
       "tests/test_verify.py": [
-        0.25
+        0.25,
+        1.32
       ],
       "tests/test_wait.py": [
         0.06
@@ -136,7 +137,8 @@
         0.12
       ],
       "tests/test_workflows.py": [
-        0.7
+        0.7,
+        1.83
       ]
     }
   }
