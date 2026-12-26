@@ -41,6 +41,14 @@ updates:
     commit-message:
       prefix: build
       include: scope
+    groups:
+      pip:
+        patterns:
+          - "*"
+      pip-security:
+        applies-to: security-updates
+        patterns:
+          - "*"
     # A bump the pinned pylint's bounds refuse (mccabe<0.8, isort<10) fails every job that installs requirements-lint.txt.
     # `update-types` binds version updates only: security updates still propose their fix. Re-derive after a pylint bump.
     ignore:
