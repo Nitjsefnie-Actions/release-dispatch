@@ -127,6 +127,12 @@ Output `sha`: the verified 40-hex commit, set only when every check passed.
 Any refusal fails the step with one line on stderr:
 `release dispatch: cannot <verify|publish> <repository> version '<version>': <reason>`.
 
+## CI timings
+
+The coverage report uses the `ubuntu-latest / Python 3.15` cell. This label
+also keys the run times in `.github/test-times.json`. Renaming it to
+`ubuntu-latest-py3.15` would leave the recorded timings under the old key.
+
 ## License
 
 [MIT](LICENSE). Participation follows the [Code of Conduct](CODE_OF_CONDUCT.md).
