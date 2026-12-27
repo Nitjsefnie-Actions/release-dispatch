@@ -86,7 +86,8 @@
       "tests/test_actions.py": [
         2.69,
         1.11,
-        4.75
+        4.75,
+        1.59
       ],
       "tests/test_cli.py": [
         0.3,
