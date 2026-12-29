@@ -129,9 +129,14 @@ Any refusal fails the step with one line on stderr:
 
 ## CI timings
 
-The coverage report uses the `ubuntu-latest / Python 3.15` cell. This label
-also keys the run times in `.github/test-times.json`. Renaming it to
-`ubuntu-latest-py3.15` would leave the recorded timings under the old key.
+The coverage report uses the `ubuntu-latest-py3.15` cell. This label
+also keys the run times in `.github/test-times.json`.
+
+## CI choices that differ from the other repositories
+
+`release-dispatch.yml` calls its actions as `./verify` and `./publish`, not
+`$/`: each runs from its checkout, so `publish` is the code of the commit
+`verify` cleared, where `$/` would run the dispatched ref's copy.
 
 ## License
 
