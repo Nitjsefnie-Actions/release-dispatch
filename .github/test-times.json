@@ -119,7 +119,8 @@
       ],
       "tests/test_cli.py": [
         0.92,
-        3.8
+        3.8,
+        0.74
       ],
       "tests/test_publish.py": [
         0.03
