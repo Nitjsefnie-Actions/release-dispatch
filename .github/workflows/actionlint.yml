@@ -85,7 +85,7 @@ jobs:
 
       - name: Refuse a commit whose scope names a workflow outside the ci type
         # In this job because a new job would be a new required status context, which means editing the ruleset. The action fetches main itself and judges the commits this head adds; a push to main adds none.
-        uses: Nitjsefnie-Actions/commit-scopes@8de5cf8631e2cbb0069ebf840918c07ff5f05f74 # v1.1.0
+        uses: Nitjsefnie-Actions/commit-scopes@20534b5fc127f996cc0877dadd829f4b81f15af8 # v1.1.1
 
       - name: Install actionlint
         # Checksum-verified, not `curl | bash`, which would trust whatever the URL serves at run time.
