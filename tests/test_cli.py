@@ -2,19 +2,15 @@
 import signal
 import subprocess
 import sys
-from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
 import pytest
 
+from _action_harness import HEAD, ROOT
 from _clock import Clock
 from _gh_double import REPO, SHA, Gh, Pages, check_run, evidence, verify_reads, workflow_run
 from release_dispatch import github, publish, verify
-
-ROOT = Path(__file__).resolve().parents[1]
-HEAD = subprocess.run(['git', 'rev-parse', 'HEAD'], check=True, capture_output=True, text=True,
-                      cwd=ROOT).stdout.strip()
 
 
 def environ(tmp_path, **values):
