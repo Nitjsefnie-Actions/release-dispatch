@@ -99,6 +99,9 @@ In this order, each failure refusing the release:
    commit has completed, and the wait refuses at 2700 seconds. Between polls it
    sleeps 20 seconds, never past either bound.
 
+Both actions try a read of the API three times when it gets a 5xx, a 429 or no
+answer. A write is never retried.
+
 GitHub evidence is a snapshot: the actions cannot lock the branch, the
 rulesets or other tag writers. If a later publish write fails, the annotated
 tag object or the tag ref can remain.

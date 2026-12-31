@@ -2,13 +2,16 @@
 import inspect
 import subprocess
 from functools import partial
-from typing import AbstractSet
+from types import SimpleNamespace
+from typing import AbstractSet, List
+from unittest import mock
 
 import pytest
 
 from _clock import Clock
 from _gh_double import REPO, SHA, Gh, Pages, check_run, evidence, parse, workflow_run
-from release_dispatch import ReleaseError, verify
+from _refusal import refuses
+from release_dispatch import ReleaseError, github, verify
 
 NON_SUCCESS = ('failure', 'cancelled', 'skipped', 'neutral', 'timed_out', 'action_required',
                'stale', 'startup_failure', None)
@@ -21,13 +24,6 @@ def wait(gh, clock=None, required: AbstractSet[str] = frozenset({'lint'}), **bou
     clock = clock or Clock()
     verify.wait(gh, REPO, SHA, set(required), clock=clock.now, sleep=clock.sleep, **bounds)
     return clock
-
-
-def refuses(operation, message):
-    with pytest.raises(ReleaseError) as raised:
-        operation()
-    assert message in str(raised.value)
-    return str(raised.value)
 
 
 def poll(runs, checks):
@@ -200,22 +196,34 @@ def test_waiting_names_the_unsatisfied_contexts(capsys):
 
 
 @pytest.mark.parametrize('endpoint', (RUNS, JOBS, CHECKS))
-@pytest.mark.parametrize('fault', ('not JSON', '', OSError('network read refused'),
-                                   subprocess.CalledProcessError(1, ['gh'], stderr='HTTP 502')))
-def test_a_failed_read_or_malformed_json_refuses_without_sleeping(endpoint, fault):
-    gh = Gh(rerun([check_run(conclusion=None, status='queued')], (1,)))
-
-    def read(argv):
-        if parse(argv).endpoint != endpoint:
-            return gh(argv)
-        if isinstance(fault, Exception):
-            raise fault
-        return fault
-
-    clock = Clock()
-    assert refuses(partial(wait, read, clock), 'cannot read').startswith(
-        f'cannot read {endpoint}: ')
+def test_a_failed_read_refuses_without_another_poll(endpoint):
+    gh, clock = Gh(rerun([check_run(conclusion=None, status='queued')], (1,))), Clock()
+    refuses(partial(wait, lambda argv: '' if parse(argv).endpoint == endpoint else gh(argv),
+                    clock), f'cannot read {endpoint}: ')
     assert clock.sleeps == []
+
+
+def failed(stderr):
+    return subprocess.CalledProcessError(1, ['gh'], stderr=stderr)
+
+
+@pytest.mark.parametrize('answers,refusal', (
+    ([failed('gh: Server Error (HTTP 502)\n'), failed('gh: slow down (HTTP 429)\n'), '{}'], None),
+    ([failed('error connecting to api.github.com\n'), subprocess.TimeoutExpired('gh', 60), '{}'],
+     None),
+    ([failed('gh: HTTP 500\n')] * 3, 'gh: HTTP 500'),
+    ([failed('gh: HTTP 503\n'), failed('gh: Not Found (HTTP 404)\n')], 'gh: Not Found (HTTP 404)'),
+    ([OSError('no gh')], 'no gh'), (['not JSON'], 'Expecting value')))
+def test_only_a_5xx_a_429_or_no_answer_is_read_again_and_at_most_twice(monkeypatch, answers,
+                                                                       refusal):
+    sleeps: List[int] = []
+    monkeypatch.setattr(github, 'time', SimpleNamespace(sleep=sleeps.append))
+    read = partial(github.get, mock.Mock(side_effect=answers), 'x')
+    if refusal is None:
+        assert read() == {}
+    else:
+        refuses(read, f'cannot read x: {refusal}')
+    assert sleeps == [5, 10][:len(answers) - 1]
 
 
 @pytest.mark.parametrize('actor', ('dependabot', 'dependabot-preview[bot]', 'renovate[bot]',
