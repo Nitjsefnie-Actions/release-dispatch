@@ -12,6 +12,8 @@ import pytest
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
+HEAD = subprocess.run(['git', 'rev-parse', 'HEAD'], check=True, capture_output=True, text=True,
+                      cwd=ROOT).stdout.strip()
 TESTS = Path(__file__).resolve().parent
 EXPRESSION = re.compile(r'\$\{\{ (inputs|github|steps)\.([A-Za-z0-9_.-]+) \}\}')
 

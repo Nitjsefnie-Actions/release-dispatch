@@ -5,11 +5,9 @@ import subprocess
 
 import yaml
 
-from _action_harness import ROOT, load, run_action
+from _action_harness import HEAD, ROOT, load, run_action
 from _gh_double import REPO, SHA, Pages, check_run, evidence, verify_reads, workflow_run
 
-HEAD = subprocess.run(['git', 'rev-parse', 'HEAD'], check=True, capture_output=True, text=True,
-                      cwd=ROOT).stdout.strip()
 GITHUB = {'ref': 'refs/heads/main', 'event.repository.default_branch': 'main',
           'repository': REPO, 'token': 'job-token'}
 TAG_OBJECT = {'sha': 'c' * 40, 'tag': 'v2.10.1', 'object': {'type': 'commit', 'sha': SHA}}

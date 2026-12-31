@@ -1,18 +1,15 @@
 """verify's version rule, required contexts and head pinning."""
-import subprocess
 from functools import partial
 from typing import AbstractSet
-from pathlib import Path
 
 import pytest
 
+from _action_harness import HEAD as ROOT_HEAD, ROOT
 from _clock import Clock
 from _gh_double import REPO, Gh, Pages, ruleset, verify_reads
-from release_dispatch import ReleaseError, verify
+from _refusal import refuses
+from release_dispatch import verify
 
-ROOT = Path(__file__).resolve().parents[1]
-ROOT_HEAD = subprocess.run(['git', 'rev-parse', 'HEAD'], check=True, capture_output=True,
-                           text=True, cwd=ROOT).stdout.strip()
 MALFORMED = ('v2.1.1', '2.1', '2.1.1.1', '2.1.1-rc.1', '2.1.1+build', '', ' 2.1.1', '2.1.1 ',
              '2.1.1\n', '02.1.1', '2.01.1', '2.1.01', '２.1.1', '2０.1.1', '2.1０.1', '2.1.1０',
              '-2.1.1', '2.1.1; echo bad', '$(echo 2.1.1)')
@@ -29,13 +26,6 @@ HISTORIES = (
      'v7.4.6', ('7.4.7', '7.5.0', '8.0.0'),
      ('2.10.1', '2.11.0', '3.0.0', '7.4.6', '7.4.8', '7.5.1', '8.0.1', '9.0.0', '7.4.11')),
 )
-
-
-def refuses(operation, message):
-    with pytest.raises(ReleaseError) as raised:
-        operation()
-    assert message in str(raised.value)
-    return str(raised.value)
 
 
 def tags(pages):

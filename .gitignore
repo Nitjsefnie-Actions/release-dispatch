@@ -65,6 +65,7 @@ tests/*
 !tests/_action_harness.py
 !tests/_clock.py
 !tests/_gh_double.py
+!tests/_refusal.py
 !tests/test_actions.py
 !tests/test_cli.py
 !tests/test_publish.py
