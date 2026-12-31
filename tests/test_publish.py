@@ -5,7 +5,8 @@ from functools import partial
 import pytest
 
 from _gh_double import REPO, SHA, Gh, Pages
-from release_dispatch import ReleaseError, publish
+from _refusal import refuses
+from release_dispatch import publish
 
 TAG_SHA = 'c' * 40
 TAGS = f'repos/{REPO}/tags'
@@ -14,7 +15,7 @@ WRITES = (f'repos/{REPO}/git/tags', f'repos/{REPO}/git/refs', f'repos/{REPO}/rel
 
 def answers(tag_sha=TAG_SHA, fail_at=None):
     """The three write endpoints' answers, trimmed from GitHub's documented responses; the
-    `fail_at`-th write (1-based) is refused as gh refuses a 422."""
+    `fail_at`-th write (1-based) fails with a 502, which no write retries."""
     bodies = ({'sha': tag_sha, 'tag': 'v2.10.1', 'message': 'Release v2.10.1',
                'object': {'type': 'commit', 'sha': SHA}},
               {'ref': 'refs/tags/v2.10.1', 'object': {'type': 'tag', 'sha': tag_sha}},
@@ -24,19 +25,12 @@ def answers(tag_sha=TAG_SHA, fail_at=None):
         def respond(call):
             if number == fail_at:
                 raise subprocess.CalledProcessError(1, ['gh', 'api', call.endpoint],
-                                                    stderr='HTTP 422: Reference already exists')
+                                                    stderr='gh: Server Error (HTTP 502)')
             return body
         return respond
 
     return {endpoint: answer(number, body)
             for number, (endpoint, body) in enumerate(zip(WRITES, bodies), 1)}
-
-
-def refuses(operation, message):
-    with pytest.raises(ReleaseError) as raised:
-        operation()
-    assert message in str(raised.value)
-    return str(raised.value)
 
 
 def test_publish_creates_the_annotated_tag_then_its_ref_then_the_release():
@@ -83,7 +77,7 @@ def test_an_existing_tag_on_a_later_page_refuses_before_any_write():
 def test_a_failed_write_names_its_attempt_and_stops_the_later_writes(fail_at, attempt):
     gh = Gh({TAGS: Pages([[]])}, answers(fail_at=fail_at))
     assert refuses(partial(publish.publish, gh, gh, REPO, '2.10.1', SHA), attempt) == (
-        f'cannot create {attempt}: HTTP 422: Reference already exists')
+        f'cannot create {attempt}: gh: Server Error (HTTP 502)')
     assert gh.endpoints()[1:] == list(WRITES[:fail_at])
 
 
