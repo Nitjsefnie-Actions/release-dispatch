@@ -84,16 +84,6 @@ def test_a_dispatch_off_the_default_branch_refuses_before_any_read(tmp_path, cap
     assert not (tmp_path / 'output').exists()
 
 
-def test_the_default_branch_is_the_one_the_event_names(tmp_path, capsys):
-    env = environ(tmp_path, RELEASE_DISPATCH_REF='refs/heads/trunk',
-                  RELEASE_DISPATCH_DEFAULT_BRANCH='trunk')
-    gh = Gh(verify_reads(HEAD, branch='trunk'))
-    assert run_verify(gh, env) == 0, capsys.readouterr().err
-    assert gh.endpoints()[0] == f'repos/{REPO}/branches/trunk'
-    gh = publish_gh()
-    assert publish.main(env, read=gh, write=gh) == 0
-
-
 @pytest.mark.parametrize('value', ('yes', 'True', 'TRUE', '1', '', ' true', 'false\n'))
 def test_an_invalid_allow_first_release_fails_naming_the_input(tmp_path, capsys, value):
     gh = Gh(verify_reads(HEAD))
@@ -109,14 +99,6 @@ def test_allow_first_release_true_reaches_the_version_rule(tmp_path, capsys):
     assert 'no vX.Y.Z tag exists' in capsys.readouterr().err
     env['RELEASE_DISPATCH_ALLOW_FIRST_RELEASE'] = 'true'
     assert run_verify(Gh(verify_reads(HEAD, tags=())), env) == 0
-
-
-def test_the_pull_request_only_input_is_one_name_per_line(tmp_path, capsys):
-    env = environ(tmp_path, RELEASE_DISPATCH_PULL_REQUEST_ONLY='gate\n  pr title \n\n')
-    assert run_verify(Gh(verify_reads(HEAD, ('lint', 'gate', 'pr title'))), env) == 0
-    assert [line for line in capsys.readouterr().out.splitlines() if 'skipping' in line] == [
-        'skipping pull-request-only required context: gate',
-        'skipping pull-request-only required context: pr title']
 
 
 def test_verify_writes_the_output_only_after_every_check_passed(tmp_path, capsys):

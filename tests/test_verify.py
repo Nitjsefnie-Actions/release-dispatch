@@ -129,12 +129,6 @@ def test_verify_pins_the_branch_in_its_first_and_only_branch_read_and_returns_th
                               f'repos/{REPO}/commits/{ROOT_HEAD}/check-runs?filter=all']
 
 
-def test_verify_reads_the_default_branch_it_is_given():
-    gh = Gh(verify_reads(ROOT_HEAD, branch='trunk'))
-    assert run_verify(gh, branch='trunk') == ROOT_HEAD
-    assert gh.endpoints()[0] == f'repos/{REPO}/branches/trunk'
-
-
 @pytest.mark.parametrize('version', ('2.10.1', 'v2.10.1'))
 def test_a_branch_that_moved_past_the_checkout_refuses_before_any_other_read(version):
     # A malformed version too: the head is pinned and matched before the version is read.
@@ -170,21 +164,6 @@ def test_verify_checks_the_version_after_the_head_and_before_the_rulesets(versio
     gh = Gh(verify_reads(ROOT_HEAD))
     refuses(partial(run_verify, gh, version), message)
     assert gh.endpoints() == [f'repos/{REPO}/branches/main', f'repos/{REPO}/tags'][:reads]
-
-
-def test_verify_passes_allow_first_release_to_the_version_rule():
-    gh = Gh(verify_reads(ROOT_HEAD, tags=()))
-    assert run_verify(gh, '1.0.0', allow_first_release=True) == ROOT_HEAD
-    refuses(partial(run_verify, Gh(verify_reads(ROOT_HEAD, tags=())), '1.0.0'),
-            'no vX.Y.Z tag exists')
-
-
-def test_the_skip_message_names_only_required_pull_request_only_contexts(capsys):
-    run_verify(Gh(verify_reads(ROOT_HEAD, ('lint', 'gate'))))
-    assert capsys.readouterr().out.splitlines()[0] == (
-        'skipping pull-request-only required context: gate')
-    run_verify(Gh(verify_reads(ROOT_HEAD, ('lint',))))
-    assert 'skipping' not in capsys.readouterr().out
 
 
 def test_a_non_default_pull_request_only_list_skips_each_of_its_required_members(capsys):

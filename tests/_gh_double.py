@@ -146,7 +146,9 @@ def evidence(runs, checks, sha=SHA) -> Dict[str, Any]:
     return {f'repos/{REPO}/actions/runs?head_sha={sha}': Pages(
                 {'total_count': len(page), 'workflow_runs': page} for page in runs),
             f'repos/{REPO}/commits/{sha}/check-runs?filter=all': Pages(
-                {'total_count': len(page), 'check_runs': page} for page in checks)}
+                {'total_count': len(page), 'check_runs': page} for page in checks),
+            **{f'repos/{REPO}/actions/runs/{run["id"]}/attempts/{run["run_attempt"]}'
+               '/jobs?per_page=100': Pages([{'jobs': []}]) for page in runs for run in page}}
 
 
 def verify_reads(sha, contexts=('lint', 'gate'), tags=('v2.10.0',), branch='main'):
