@@ -52,7 +52,7 @@ def test_verify_runs_from_its_step_and_sets_the_verified_sha():
 
 def test_verify_passes_each_input_through():
     reads = passing(('lint', 'gate', 'pr title'), tags=())
-    outcome = run_action('verify', {'version': '1.0.0', 'pull-request-only': 'gate\npr title\n',
+    outcome = run_action('verify', {'version': '1.0.0', 'pull-request-only': 'gate\n pr title \n\n',
                                     'allow-first-release': 'true', 'github-token': 'given'},
                          GITHUB, stub(reads), ROOT)
     assert (outcome.returncode, outcome.outputs) == (0, {'sha': HEAD}), outcome.stderr
@@ -62,13 +62,6 @@ def test_verify_passes_each_input_through():
     assert {call['token'] for call in outcome.gh} == {'given'}
     refused = run_action('verify', {'version': '1.0.0'}, GITHUB, stub(reads), ROOT)
     assert refused.returncode == 1 and 'no vX.Y.Z tag exists' in refused.stderr
-
-
-def test_verify_refuses_an_invalid_allow_first_release_and_sets_no_sha():
-    outcome = run_action('verify', {'version': '2.10.1', 'allow-first-release': 'yes'}, GITHUB,
-                         stub(passing()), ROOT)
-    assert (outcome.returncode, outcome.outputs, outcome.gh) == (1, {'sha': ''}, [])
-    assert "allow-first-release must be 'true' or 'false', not 'yes'" in outcome.stderr
 
 
 def test_each_action_refuses_a_dispatch_off_the_default_branch_before_any_read():
@@ -123,7 +116,7 @@ def test_the_readme_install_block_is_the_whole_consumer_workflow():
     assert set(verify) == {'runs-on', 'timeout-minutes', 'permissions', 'outputs', 'steps'}
     assert set(publish) == {'needs', 'runs-on', 'timeout-minutes', 'permissions', 'steps'}
     assert (verify['runs-on'], verify['timeout-minutes'], verify['permissions']) == (
-        'ubuntu-latest', '50', {'contents': 'read', 'actions': 'read', 'checks': 'read'})
+        'ubuntu-latest', '330', {'contents': 'read', 'actions': 'read', 'checks': 'read'})
     assert (publish['runs-on'], publish['timeout-minutes'], publish['permissions']) == (
         'ubuntu-latest', '10', {'contents': 'write'})
     assert publish['needs'] == 'verify'

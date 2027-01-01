@@ -42,7 +42,7 @@ concurrency:
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 50
+    timeout-minutes: 330
     permissions:
       contents: read
       actions: read
@@ -94,10 +94,23 @@ In this order, each failure refusing the release:
 6. Each remaining context has a successful check run on that commit from a
    `push` workflow run by an actor other than `dependabot[bot]`. Of a re-run
    workflow run only its latest attempt counts, and any completed qualifying
-   check in it that did not succeed refuses at once. A context with no
+   check in it that did not succeed refuses at once, except a job GitHub
+   cancelled because no runner took it, as below. A context with no
    qualifying check after 600 seconds refuses once every such push run on that
-   commit has completed, and the wait refuses at 2700 seconds. Between polls it
-   sleeps 20 seconds, never past either bound.
+   commit has completed, and the wait refuses at 18000 seconds, 5 hours. Between
+   polls it sleeps 20 seconds, 60 after the first 2700, never past either bound.
+
+A job that no runner takes is cancelled by GitHub: its record says `cancelled`
+with no runner and no steps, in a workflow run that was not itself cancelled.
+Such a check is waited for like a pending one. So is one more red check of the
+same run when its job was created only after such a job had ended, as a verdict
+job's is, and nothing else in the run is red; beside any other red job the
+release is refused at once. Each poll's log line, and the refusal at the
+deadline, name those jobs and the `gh run rerun` command that runs them again;
+the action does not start them itself.
+
+The wait is as long as the `verify` job lives: `timeout-minutes: 330` in the
+block above lets it reach the 5 hours, and a smaller value ends it earlier.
 
 Both actions try a read of the API three times when it gets a 5xx, a 429 or no
 answer. A write is never retried.

@@ -18,6 +18,7 @@ NON_SUCCESS = ('failure', 'cancelled', 'skipped', 'neutral', 'timed_out', 'actio
 RUNS = f'repos/{REPO}/actions/runs?head_sha={SHA}'
 CHECKS = f'repos/{REPO}/commits/{SHA}/check-runs?filter=all'
 JOBS = f'repos/{REPO}/actions/runs/101/jobs?filter=latest'
+ATTEMPT = f'repos/{REPO}/actions/runs/101/attempts/1/jobs?per_page=100'
 
 
 def wait(gh, clock=None, required: AbstractSet[str] = frozenset({'lint'}), **bounds):
@@ -27,12 +28,12 @@ def wait(gh, clock=None, required: AbstractSet[str] = frozenset({'lint'}), **bou
 
 
 def poll(runs, checks):
-    return Gh({RUNS: lambda: evidence(runs(), [])[RUNS],
+    return Gh({**evidence(runs(), []), RUNS: lambda: evidence(runs(), [])[RUNS],
                CHECKS: lambda: evidence([], checks())[CHECKS]})
 
 
 def test_the_bounds_are_the_released_constants_and_the_time_source_is_always_given():
-    assert (verify.TIMEOUT, verify.GRACE, verify.INTERVAL) == (2700, 600, 20)
+    assert (verify.TIMEOUT, verify.GRACE, verify.INTERVAL) == (18000, 600, 20)
     # main is the one place the real clock and sleep are chosen (pinned in test_cli).
     for function in (verify.wait, verify.verify):
         parameters = inspect.signature(function).parameters
@@ -106,7 +107,7 @@ def test_a_re_run_is_judged_by_its_latest_attempt_alone(checks, latest, refusal)
     gh, clock = Gh(rerun(checks, latest)), Clock()
     assert (outcome(gh, clock), clock.sleeps) == (
         refusal and f'refusing release on {SHA}: lint: {refusal}', [])
-    assert [(call.endpoint, call.listing) for call in gh.calls] == [
+    assert [(call.endpoint, call.listing) for call in gh.calls[:3]] == [
         (RUNS, True), (JOBS, True), (CHECKS, True)]
 
 
@@ -121,26 +122,30 @@ def test_a_latest_attempt_still_running_is_waited_on_beside_an_earlier_success(c
         None if conclusion == 'success' else f'refusing release on {SHA}: lint: failure', [20] * 2)
 
 
-DEADLINE = f'release on {SHA} reached the 2700s deadline; unsatisfied: '
+DEADLINE = f'release on {SHA} reached the 18000s deadline; unsatisfied: '
 
 
-def outcome(gh, clock):
+def naps(polls):
+    return [20] * min(polls, 135) + [60] * (polls - 135)
+
+
+def outcome(gh, clock, **bounds):
     try:
-        wait(gh, clock)
+        wait(gh, clock, **bounds)
     except ReleaseError as error:
         return str(error)
     return None
 
 
 @pytest.mark.parametrize('flips,conclusion,refusal,polls', (
-    (40, 'success', None, 2), (2680, 'success', None, 134), (2700, 'success', DEADLINE + '[]', 135),
-    (2700, 'failure', f'refusing release on {SHA}: lint: failure', 135)))
+    (17940, 'success', None, 389), (18000, 'success', DEADLINE + '[]', 390),
+    (18000, 'failure', f'refusing release on {SHA}: lint: failure', 390)))
 def test_a_pending_check_waits_for_its_conclusion_until_the_deadline(flips, conclusion, refusal,
                                                                      polls):
     clock = Clock()
     gh = poll(lambda: [[workflow_run()]], lambda: [[check_run(conclusion=conclusion) if (
         clock.elapsed() >= flips) else check_run(conclusion=None, status='in_progress')]])
-    assert (outcome(gh, clock), clock.sleeps) == (refusal, [20] * polls)
+    assert (outcome(gh, clock), clock.sleeps) == (refusal, naps(polls))
 
 
 def test_a_check_registering_during_the_grace_is_then_waited_on_to_the_deadline():
@@ -148,7 +153,7 @@ def test_a_check_registering_during_the_grace_is_then_waited_on_to_the_deadline(
     gh = poll(lambda: [[workflow_run()]], lambda: [[
         check_run(conclusion=None, status='queued')] if clock.elapsed() >= 20 else []])
     refuses(partial(wait, gh, clock), 'deadline')
-    assert clock.sleeps == [20] * 135
+    assert clock.sleeps == naps(390)
 
 
 @pytest.mark.parametrize('status,completes,registers,refusal,polls', (
@@ -157,13 +162,52 @@ def test_a_check_registering_during_the_grace_is_then_waited_on_to_the_deadline(
       for status in ('requested', 'queued', 'pending', 'waiting', 'in_progress')),
     ('in_progress', 700, 2701, f"release on {SHA}: no qualifying check within the 600s "
                                "registration grace: ['lint']", 35),
-    ('queued', 2701, 2701, DEADLINE + "['lint']", 135)))
+    ('queued', 18001, 18001, DEADLINE + "['lint']", 390)))
 def test_a_push_run_still_running_holds_the_grace(status, completes, registers, refusal, polls):
     clock = Clock()
     gh = poll(lambda: [[workflow_run(suite=2), workflow_run(
         status=status if clock.elapsed() < completes else 'completed')]],
         lambda: [[check_run()] if clock.elapsed() >= registers else []])
-    assert (outcome(gh, clock), clock.sleeps) == (refusal, [20] * polls)
+    assert (outcome(gh, clock), clock.sleeps) == (refusal, naps(polls))
+
+
+def job(check_id, name, conclusion, created, started, completed, runner=0):
+    return {'id': check_id, 'name': name, 'status': 'completed', 'conclusion': conclusion,
+            'created_at': created, 'started_at': started, 'completed_at': completed,
+            'runner_id': runner, 'runner_name': 'hosted' * bool(runner), 'steps': [{}] * runner}
+
+
+# As GitHub recorded them: no runner took IDLE, and VERDICT, which needs it, turned red. LATE
+# failed on a runner it got after IDLE ended; CARRIED failed before, in a re-run's new record.
+IDLE = job(1, 'test', 'cancelled', '17:29:43', '17:29:43', '17:48:20')
+VERDICT = job(2, 'aggregate', 'failure', '17:48:29', '17:48:31', '17:48:35', 5)
+LATE = job(3, 'lint', 'failure', '17:29:43', '17:48:31', '17:49:00', 5)
+CARRIED = job(3, 'lint', 'failure', '17:50:00', '17:30:00', '17:31:00', 5)
+
+
+@pytest.mark.parametrize('ended,jobs,waits', (
+    ('failure', [IDLE], True), ('failure', [IDLE, VERDICT], True), (None, [IDLE], True),
+    ('cancelled', [IDLE], False), ('failure', [{**IDLE, 'runner_id': 9}], False),
+    ('failure', [VERDICT], False), ('failure', [IDLE, LATE], False),
+    ('failure', [IDLE, CARRIED], False), ('failure', [IDLE, VERDICT, LATE], False)))
+def test_a_job_no_runner_took_is_pending_beside_no_real_failure(ended, jobs, waits):
+    clock = Clock()
+    gh = poll(lambda: [[workflow_run(conclusion=ended, attempt=1 + (clock.elapsed() >= 40))]],
+              lambda: [[check_run(each['name'], check_id=each['id'], conclusion=(
+                  each['conclusion'] if clock.elapsed() < 40 else 'success')) for each in jobs]])
+    gh.reads[ATTEMPT] = gh.reads[JOBS] = Pages([{'jobs': jobs}])
+    refusal = outcome(gh, clock, required={each['name'] for each in jobs})
+    assert (refusal is None, clock.sleeps) == (waits, [20] * 2 * waits), refusal
+
+
+def test_the_deadline_names_the_command_that_runs_an_unserved_job_again():
+    # Another run's success under the same name does not stand in for it.
+    gh = Gh(evidence([[workflow_run(), workflow_run(suite=2)]], [[
+        check_run('test', conclusion='cancelled'), check_run('test', suite=2, check_id=9)]]))
+    gh.reads[ATTEMPT] = Pages([{'jobs': [IDLE]}])
+    assert outcome(gh, Clock(), required={'test'}) == (
+        DEADLINE + "['test']; no runner took ['test'], run again with: gh run rerun 101 --failed "
+        f'--repo {REPO}')
 
 
 def test_the_grace_and_deadline_bounds_cut_the_last_sleep_short():

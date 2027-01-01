@@ -6,7 +6,9 @@ import time
 
 from release_dispatch import ReleaseError, github, rules
 
-TIMEOUT, GRACE, INTERVAL = 2700, 600, 20
+TIMEOUT, GRACE, INTERVAL = 18000, 600, 20
+# After the first 2700 s a poll a minute keeps the wait inside the job token's 1000 reads an hour.
+SLOW_AFTER, SLOW_INTERVAL = 2700, 60
 RULESET = 'require-ci-aggregate'
 
 
@@ -53,6 +55,30 @@ def latest_attempt(read, repository, run):
     return {job['id'] for page in pages for job in page['jobs']}
 
 
+def unserved(read, repository, run):
+    """(the check ids that no runner taking a job of this attempt explains, those jobs' names).
+
+    GitHub cancels a job no runner took: no runner, no step. A cancelled run leaves the same
+    record, so its own conclusion tells the two apart. One more red job is explained when it came
+    into being only after such a job ended, as a verdict job does; any other red explains itself.
+    """
+    if run['conclusion'] == 'cancelled':
+        return set(), []
+    pages = github.get(read, f'repos/{repository}/actions/runs/{run["id"]}/attempts/'
+                       f'{run["run_attempt"]}/jobs?per_page=100', listing=True)
+    red = [job for page in pages for job in page['jobs'] if job['status'] == 'completed'
+           and job['conclusion'] not in ('success', 'skipped')]
+    idle = [job for job in red if job['conclusion'] == 'cancelled'
+            and not (job['runner_id'] or job['runner_name'] or job['steps'])]
+    others = [job for job in red if job not in idle]
+    # A re-run stamps the jobs it carries over with a new created_at, never a new started_at.
+    if not idle or len(others) > 1 or any(
+            min(job['created_at'], job['started_at']) < min(each['completed_at'] for each in idle)
+            for job in others):
+        return set(), []
+    return {job['id'] for job in red}, sorted(job['name'] for job in idle)
+
+
 def wait(read, repository, sha, required, *, clock, sleep, timeout=TIMEOUT, grace=GRACE,
          interval=INTERVAL):
     started = clock()
@@ -61,6 +87,7 @@ def wait(read, repository, sha, required, *, clock, sleep, timeout=TIMEOUT, grac
         runs = [run for page in pages for run in page['workflow_runs']
                 if run['head_sha'] == sha and run['event'] == 'push'
                 and run['actor']['login'] != 'dependabot[bot]']
+        suites = {run['check_suite_id']: run for run in runs}
         latest = {run['check_suite_id']: latest_attempt(read, repository, run) for run in runs}
         # A run still going can yet create a missing context's check, so it holds the grace.
         running = any(run['status'] != 'completed' for run in runs)
@@ -71,26 +98,37 @@ def wait(read, repository, sha, required, *, clock, sleep, timeout=TIMEOUT, grac
                   and check['check_suite']['id'] in latest
                   and (latest[check['check_suite']['id']] is None
                        or check['id'] in latest[check['check_suite']['id']])]
-        passed = set()
+        passed, held, idle = set(), set(), {}
         for check in checks:
             if check['status'] == 'completed':
-                if check['conclusion'] != 'success':
+                suite = check['check_suite']['id']
+                if check['conclusion'] == 'success':
+                    passed.add(check['name'])
+                    continue
+                if suite not in idle:
+                    idle[suite] = unserved(read, repository, suites[suite])
+                if check['id'] not in idle[suite][0]:
                     raise ReleaseError(f'refusing release on {sha}: '
                                        f'{check["name"]}: {check["conclusion"]}')
-                passed.add(check['name'])
+                held.add(check['name'])
+        passed -= held
+        rerun = ''.join(f'; no runner took {names}, run again with: gh run rerun '
+                        f'{suites[suite]["id"]} --failed --repo {repository}'
+                        for suite, (_, names) in idle.items())
         elapsed = clock() - started
         if elapsed >= timeout:
             raise ReleaseError(f'release on {sha} reached the {timeout:g}s deadline; '
-                               f'unsatisfied: {sorted(required - passed)}')
+                               f'unsatisfied: {sorted(required - passed)}{rerun}')
         if required <= passed:
             return
         missing = required - {check['name'] for check in checks}
         if missing and elapsed >= grace and not running:
             raise ReleaseError(f'release on {sha}: no qualifying check within the '
                                f'{grace:g}s registration grace: {sorted(missing)}')
-        print(f'waiting for release checks on {sha}: {sorted(required - passed)}', flush=True)
+        print(f'waiting for release checks on {sha}: {sorted(required - passed)}{rerun}',
+              flush=True)
         bound = min(timeout, grace) if missing and elapsed < grace else timeout
-        sleep(min(interval, bound - elapsed))
+        sleep(min(interval if elapsed < SLOW_AFTER else SLOW_INTERVAL, bound - elapsed))
 
 
 def checkout_head(workspace, version):
