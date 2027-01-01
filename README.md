@@ -55,7 +55,7 @@ jobs:
           ref: ${{ github.event.repository.default_branch }}
           persist-credentials: false
       - id: verify
-        uses: Nitjsefnie-Actions/release-dispatch/verify@98f10f6a1a720d4ac3f77d7c9b8da05c8b21235c # v1.0.3
+        uses: Nitjsefnie-Actions/release-dispatch/verify@9ad271ecfba3b381b9c93379690effea36ac945e # v1.0.4
         with:
           version: ${{ inputs.version }}
 
@@ -66,7 +66,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: Nitjsefnie-Actions/release-dispatch/publish@98f10f6a1a720d4ac3f77d7c9b8da05c8b21235c # v1.0.3
+      - uses: Nitjsefnie-Actions/release-dispatch/publish@9ad271ecfba3b381b9c93379690effea36ac945e # v1.0.4
         with:
           version: ${{ inputs.version }}
           sha: ${{ needs.verify.outputs.sha }}
